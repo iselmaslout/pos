@@ -1,6 +1,6 @@
 # Atlas POS
 
-Atlas POS is a mobile-first retail SaaS built on ERPNext/Frappe. The local backend is pinned to ERPNext `v15.129.1`, a stable version rather than a floating Docker tag.
+Atlas POS is a mobile-first retail SaaS built on ERPNext/Frappe. The local backend is pinned to ERPNext `v16.63.0`, the latest verified stable major release rather than a floating Docker tag.
 
 ERPNext is the source of truth for products, item groups, prices, warehouses, stock, customers, invoices and payments. The Next.js application is a dedicated POS experience and never replaces ERP business rules.
 
