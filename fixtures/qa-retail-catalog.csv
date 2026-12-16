@@ -1,0 +1,13 @@
+sku,barcode,name,brand,itemGroup,price,cost,taxRate,stock,unit,perishable,expiry,batch,description
+QA-DEMO-001,9900000000103,QA DEMO - Lait UHT 1 L,,Products,9.50,7.20,20,30,Unit,false,,,"QA dataset - Catégorie: Boissons"
+QA-DEMO-002,9900000000110,QA DEMO - Jus orange 1 L,,Products,12.00,8.50,20,25,Unit,false,,,"QA dataset - Catégorie: Boissons"
+QA-DEMO-003,9900000000127,QA DEMO - Eau gazeuse 1 L,,Products,5.00,3.20,20,40,Unit,false,,,"QA dataset - Catégorie: Boissons"
+QA-DEMO-004,9900000000134,QA DEMO - Chips salées 100 g,,Products,8.00,5.00,20,35,Unit,false,,,"QA dataset - Catégorie: Snacks"
+QA-DEMO-005,9900000000141,QA DEMO - Chocolat 100 g,,Products,12.50,8.00,20,20,Unit,false,,,"QA dataset - Catégorie: Snacks"
+QA-DEMO-006,9900000000158,QA DEMO - Pâtes 500 g,,Products,11.00,7.00,20,50,Unit,false,,,"QA dataset - Catégorie: Épicerie"
+QA-DEMO-007,9900000000165,QA DEMO - Riz 1 kg,,Products,18.00,13.00,20,40,Unit,false,,,"QA dataset - Catégorie: Épicerie"
+QA-DEMO-008,9900000000172,QA DEMO - Huile 1 L,,Products,20.00,16.00,20,30,Unit,false,,,"QA dataset - Catégorie: Épicerie"
+QA-DEMO-009,9900000000189,QA DEMO - Shampoing 250 ml,,Products,25.00,17.00,20,18,Unit,false,,,"QA dataset - Catégorie: Hygiène"
+QA-DEMO-010,9900000000196,QA DEMO - Dentifrice 75 ml,,Products,16.00,10.00,20,24,Unit,false,,,"QA dataset - Catégorie: Hygiène"
+QA-DEMO-011,9900000000202,QA DEMO - Papier toilette x4,,Products,22.00,15.00,20,20,Unit,false,,,"QA dataset - Catégorie: Maison"
+QA-DEMO-012,9900000000219,QA DEMO - Piles AA x4,,Products,30.00,20.00,20,15,Unit,false,,,"QA dataset - Catégorie: Maison"

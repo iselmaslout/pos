@@ -1,0 +1,2 @@
+sku,barcode,name,brand,itemGroup,price,cost,taxRate,stock,unit,perishable,expiry,batch,description
+QA-DEMO-012,9900000000219,QA DEMO - Piles AA x4,,Maison,30.00,20.00,20,15,Unit,false,,,"QA dataset - Catégorie: Maison"

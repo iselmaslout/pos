@@ -1,0 +1,13 @@
+.next/
+node_modules/
+.npm-cache/
+coverage/
+out/
+playwright-report/
+test-results/
+**/artifacts/*.png
+.env*
+!.env.example
+npm-debug.log*
+.DS_Store
+
