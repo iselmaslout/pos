@@ -9,6 +9,18 @@ test("desktop POS keeps the catalogue and cart visible", async ({ browser }) => 
   await expect(page.getByRole("heading", { name: /Panier/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Encaisser/ })).toBeEnabled();
 
+  await page.getByRole("button", { name: /Encaisser/ }).click();
+  await expect(page.getByRole("dialog", { name: "Encaisser la commande" })).toBeVisible();
+  await page.getByRole("button", { name: "Carte" }).click();
+  await page.getByRole("button", { name: /Confirmer/ }).click();
+
+  const receipt = page.getByRole("dialog", { name: "Vente encaissée" });
+  await expect(receipt).toBeVisible();
+  await expect(receipt).toContainText("Total · Carte");
+  await expect(receipt.getByRole("button", { name: "Imprimer le ticket" })).toBeVisible();
+  await receipt.getByRole("button", { name: "Nouvelle vente" }).click();
+  await expect(page.getByText("Votre panier est vide")).toBeVisible();
+
   await page.screenshot({ path: "artifacts/desktop-pos.png", fullPage: true });
 });
 
@@ -26,6 +38,13 @@ test("mobile POS exposes categories, search and bottom navigation", async ({ bro
 
   await page.getByRole("button", { name: /Chips salées/ }).click();
   await expect(page.getByRole("button", { name: /Panier/ })).toContainText("4");
+
+  await page.getByRole("button", { name: /Panier/ }).click();
+  await expect(page.getByRole("button", { name: /Encaisser/ })).toBeVisible();
+  await page.getByRole("button", { name: /Encaisser/ }).click();
+  await expect(page.getByRole("dialog", { name: "Encaisser la commande" })).toBeVisible();
+  await page.getByRole("button", { name: /Confirmer/ }).click();
+  await expect(page.getByRole("dialog", { name: "Vente encaissée" })).toContainText("Total · Espèces");
 
   await page.screenshot({ path: "artifacts/mobile-pos.png", fullPage: true });
 });

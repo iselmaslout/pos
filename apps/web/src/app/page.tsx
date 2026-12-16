@@ -4,11 +4,30 @@ import { useMemo, useState } from "react";
 import { categories, filterProducts, formatMoney, products } from "@/lib/catalog";
 
 type Cart = Record<string, number>;
+type PaymentMethod = "cash" | "card" | "mixed";
+
+type CompletedSale = {
+  receipt: string;
+  items: Array<{ id: string; name: string; price: number; quantity: number }>;
+  paymentMethod: PaymentMethod;
+  total: number;
+};
+
+const paymentLabels: Record<PaymentMethod, string> = {
+  cash: "Espèces",
+  card: "Carte",
+  mixed: "Mixte",
+};
 
 export default function PosPage() {
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Cart>({ juice: 1, chocolate: 2 });
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
+  const [receiptSequence, setReceiptSequence] = useState(1);
 
   const visibleProducts = useMemo(
     () => filterProducts(activeCategory, query),
@@ -33,6 +52,21 @@ export default function PosPage() {
       else next[productId] = nextQuantity;
       return next;
     });
+  }
+
+  function completeSale() {
+    if (!totalItems) return;
+
+    setCompletedSale({
+      receipt: `T-${String(receiptSequence).padStart(6, "0")}`,
+      items: cartItems.map(({ id, name, price, quantity }) => ({ id, name, price, quantity })),
+      paymentMethod,
+      total: subtotal,
+    });
+    setCart({});
+    setReceiptSequence((current) => current + 1);
+    setCheckoutOpen(false);
+    setMobileCartOpen(false);
   }
 
   return (
@@ -117,10 +151,13 @@ export default function PosPage() {
             </div>
           </section>
 
-          <aside className="cart-panel">
+          <aside className={mobileCartOpen ? "cart-panel mobile-open" : "cart-panel"}>
             <div className="cart-header">
               <div><p className="eyebrow">COMMANDE EN COURS</p><h2>Panier <span>{totalItems}</span></h2></div>
-              <button className="ghost-button" onClick={() => setCart({})}>Vider</button>
+              <div className="cart-header-actions">
+                <button className="ghost-button" onClick={() => setCart({})}>Vider</button>
+                <button className="close-cart" onClick={() => setMobileCartOpen(false)} aria-label="Fermer le panier">×</button>
+              </div>
             </div>
 
             <button className="customer-button"><span>♙</span><div><small>CLIENT</small><strong>Client de passage</strong></div><b>›</b></button>
@@ -147,7 +184,7 @@ export default function PosPage() {
               <div><span>TVA incluse</span><strong>{formatMoney(subtotal / 6)}</strong></div>
               <div className="total"><span>Total</span><strong>{formatMoney(subtotal)}</strong></div>
             </div>
-            <button className="checkout" disabled={!totalItems}><span>Encaisser</span><strong>{formatMoney(subtotal)}</strong><b>→</b></button>
+            <button className="checkout" disabled={!totalItems} onClick={() => setCheckoutOpen(true)}><span>Encaisser</span><strong>{formatMoney(subtotal)}</strong><b>→</b></button>
             <div className="payment-hints"><span>💵 Espèces</span><span>▣ Carte</span><span>⌁ Mixte</span></div>
           </aside>
         </div>
@@ -156,10 +193,62 @@ export default function PosPage() {
       <nav className="mobile-nav" aria-label="Navigation mobile">
         <button className="active">⌘<small>Vendre</small></button>
         <button>▦<small>Catalogue</small></button>
-        <button className="mobile-cart">🛒<i>{totalItems}</i><small>Panier</small></button>
+        <button className="mobile-cart" onClick={() => setMobileCartOpen(true)}>🛒<i>{totalItems}</i><small>Panier</small></button>
         <button>▥<small>Rapports</small></button>
         <button>•••<small>Plus</small></button>
       </nav>
+
+      {checkoutOpen && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+            <div className="dialog-heading">
+              <div><p className="eyebrow">PAIEMENT</p><h2 id="checkout-title">Encaisser la commande</h2></div>
+              <button onClick={() => setCheckoutOpen(false)} aria-label="Fermer le paiement">×</button>
+            </div>
+            <div className="amount-due"><span>Montant à payer</span><strong>{formatMoney(subtotal)}</strong></div>
+            <fieldset className="payment-methods">
+              <legend>Mode de paiement</legend>
+              {(Object.keys(paymentLabels) as PaymentMethod[]).map((method) => (
+                <button
+                  type="button"
+                  key={method}
+                  className={paymentMethod === method ? "active" : ""}
+                  onClick={() => setPaymentMethod(method)}
+                  aria-pressed={paymentMethod === method}
+                >
+                  <span>{method === "cash" ? "💵" : method === "card" ? "▣" : "⌁"}</span>
+                  {paymentLabels[method]}
+                </button>
+              ))}
+            </fieldset>
+            <div className="dialog-actions">
+              <button className="secondary-action" onClick={() => setCheckoutOpen(false)}>Annuler</button>
+              <button className="confirm-payment" onClick={completeSale}>Confirmer {formatMoney(subtotal)}</button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {completedSale && (
+        <div className="modal-backdrop" role="presentation">
+          <section className="receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="receipt-title">
+            <div className="success-mark">✓</div>
+            <p className="eyebrow">PAIEMENT ACCEPTÉ</p>
+            <h2 id="receipt-title">Vente encaissée</h2>
+            <p className="receipt-number">Ticket {completedSale.receipt}</p>
+            <div className="receipt-lines">
+              {completedSale.items.map((item) => (
+                <div key={item.id}><span>{item.quantity} × {item.name}</span><strong>{formatMoney(item.price * item.quantity)}</strong></div>
+              ))}
+            </div>
+            <div className="receipt-total"><span>Total · {paymentLabels[completedSale.paymentMethod]}</span><strong>{formatMoney(completedSale.total)}</strong></div>
+            <div className="dialog-actions receipt-actions">
+              <button className="secondary-action" onClick={() => window.print()}>Imprimer le ticket</button>
+              <button className="confirm-payment" onClick={() => setCompletedSale(null)}>Nouvelle vente</button>
+            </div>
+          </section>
+        </div>
+      )}
     </main>
   );
 }
