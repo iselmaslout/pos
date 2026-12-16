@@ -1,0 +1,48 @@
+# Atlas POS
+
+Atlas POS is a mobile-first retail SaaS built on ERPNext/Frappe. The local backend is pinned to ERPNext `v15.129.1`, a stable version rather than a floating Docker tag.
+
+ERPNext is the source of truth for products, item groups, prices, warehouses, stock, customers, invoices and payments. The Next.js application is a dedicated POS experience and never replaces ERP business rules.
+
+## Repository structure
+
+```text
+apps/web/          Responsive Next.js POS and SaaS interface
+infra/erpnext/     Pinned local ERPNext/Frappe Docker environment
+fixtures/          QA catalogue and import fixtures
+docs/              Architecture decisions and integration contracts
+```
+
+## Start the web application
+
+```bash
+cd apps/web
+npm install
+npm run dev
+```
+
+## Start ERPNext
+
+```bash
+cd infra/erpnext
+cp .env.example .env
+docker compose up -d
+```
+
+The local ERPNext frontend is mapped to port `8084` to avoid Cloud system ports.
+
+The official ERPNext image is large. Allow at least 10 GB of free Docker storage for images and development data; Docker's `vfs` storage driver can require substantially more because it copies filesystem layers.
+
+## Quality checks
+
+```bash
+cd apps/web
+npm run lint
+npm test
+npm run test:e2e
+npm run build
+```
+
+## Git workflow
+
+Changes are developed in focused branches with conventional commits. Infrastructure, Frappe customizations and frontend features remain separate so that every layer can be reviewed and rolled back independently.
