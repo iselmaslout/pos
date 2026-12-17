@@ -12,7 +12,7 @@ test("desktop POS follows category, order and payment workflow", async ({ browse
   await expect(order.getByText("Aucun article")).toBeVisible();
   await expect(toolbar.getByRole("button", { name: /F10 Paiement/ })).toBeDisabled();
 
-  await page.getByRole("button", { name: "Ouvrir Boissons" }).click();
+  await page.getByRole("button", { name: "Filtrer Boissons" }).click();
   await expect(page.getByRole("heading", { name: "Boissons" })).toBeVisible();
 
   const product = page.getByRole("button", { name: "Ajouter Eau minérale 1 L" });
@@ -26,6 +26,12 @@ test("desktop POS follows category, order and payment workflow", async ({ browse
 
   await order.getByRole("button", { name: "Quantité +1" }).click();
   await expect(order.getByRole("button", { name: /Eau minérale 1 L/ }).first()).toContainText("2");
+
+  await toolbar.getByRole("button", { name: /Transférer/ }).click();
+  await expect(page.getByRole("status")).toContainText("Transfert de ticket prêt");
+  await toolbar.getByRole("button", { name: /F9 Enregistrer/ }).click();
+  await expect(order.getByRole("button", { name: /Déverrouiller/ })).toBeVisible();
+  await order.getByRole("button", { name: /Déverrouiller/ }).click();
 
   await page.getByRole("button", { name: /Menu/ }).click();
   await page.getByRole("button", { name: /Tableau de bord/ }).click();
@@ -56,7 +62,7 @@ test("mobile POS keeps the reference workflow touch friendly", async ({ browser 
   await expect(page.getByRole("button", { name: /Panier 0 articles/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Commande" })).toBeHidden();
 
-  await page.getByRole("button", { name: "Ouvrir Snacks" }).click();
+  await page.getByRole("button", { name: "Filtrer Snacks" }).click();
   await expect(page.getByRole("heading", { name: "Snacks" })).toBeVisible();
   await page.getByRole("button", { name: "Ajouter Chips salées 100 g" }).click();
   await expect(page.getByRole("button", { name: /Panier 1 articles/ })).toBeVisible();

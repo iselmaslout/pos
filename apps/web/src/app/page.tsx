@@ -45,7 +45,7 @@ const categoryImages: Record<string, string> = {
 
 export default function PosPage() {
   const [activeView, setActiveView] = useState<AppView>("sell");
-  const [browseMode, setBrowseMode] = useState<BrowseMode>("categories");
+  const [browseMode, setBrowseMode] = useState<BrowseMode>("products");
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Cart>({});
@@ -62,6 +62,7 @@ export default function PosPage() {
   const [selectedCustomer, setSelectedCustomer] = useState("Client de passage");
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const saleCategories = categories.filter((category) => category.id !== "all");
@@ -83,6 +84,12 @@ export default function PosPage() {
     const timer = window.setTimeout(() => setLastAddedId(null), 2200);
     return () => window.clearTimeout(timer);
   }, [lastAddedId]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -140,12 +147,16 @@ export default function PosPage() {
   function startNewSale() {
     setCart({});
     setSelectedCartItemId(null);
-    setBrowseMode("categories");
+    setBrowseMode("products");
     setActiveCategory("all");
     setQuery("");
     setOrderLocked(false);
     setCompletedSale(null);
     openView("sell");
+  }
+
+  function showNotice(message: string) {
+    setNotice(message);
   }
 
   function openCategory(categoryId: string) {
@@ -185,11 +196,18 @@ export default function PosPage() {
     <main className="app-shell">
       <header className="pos-toolbar">
         <nav className="toolbar-actions" aria-label="Barre d’actions">
-          <button className="tool-button" onClick={() => setMenuOpen((current) => !current)} aria-expanded={menuOpen}><span>☰</span><small>Menu</small></button>
-          <button className="tool-button" onClick={() => { setSearchOpen((current) => !current); openView("sell"); }}><span>⌕</span><small>Rechercher</small></button>
+          <button className="tool-button" onClick={() => { setSearchOpen(true); openView("sell"); }}><span>⌕</span><small>Rechercher</small></button>
+          <button className="tool-button" onClick={() => setCustomerPickerOpen(true)}><span>♙</span><small>Client</small></button>
+          <button className="tool-button secondary-tool" onClick={() => showNotice("Transfert de ticket prêt")}><span>⇄</span><small>Transférer</small></button>
+          <button className="tool-button secondary-tool" onClick={() => showNotice(selectedCartItem ? `Remise prête pour ${selectedCartItem.name}` : "Sélectionnez un article pour appliquer une remise")}><span>％</span><small>Remise</small></button>
+          <button className="tool-button secondary-tool" onClick={() => showNotice("Commentaire du ticket prêt à être saisi")}><span>▣</span><small>Commentaire</small></button>
           <button className="tool-button" onClick={startNewSale}><span>＋</span><small>Nouvelle vente</small></button>
+          <button className="tool-button secondary-tool" onClick={() => showNotice("Sélectionnez une vente finalisée à rembourser")}><span>↶</span><small>Rembourser</small></button>
+          <button className="tool-button secondary-tool" onClick={() => showNotice("Tiroir-caisse ouvert en mode démonstration")}><span>▤</span><small>Tiroir</small></button>
+          <button className="tool-button save-tool" disabled={!totalItems} onClick={() => { setOrderLocked(true); showNotice("Vente enregistrée et mise en attente"); }}><kbd>F9</kbd><small>Enregistrer</small></button>
           <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
           <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => openPayment("cash")}><kbd>F12</kbd><small>Espèces</small></button>
+          <button className="tool-button menu-tool" onClick={() => setMenuOpen((current) => !current)} aria-expanded={menuOpen}><span>☰</span><small>Menu</small></button>
         </nav>
         <div className="register-info"><span className="live-dot" /><strong>M3alam Store</strong><i>/</i><span>Caisse 01</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
         <button className="mobile-cart-trigger" onClick={() => setMobileCartOpen(true)} aria-label={`Panier ${totalItems} articles`}>🛒<b>{totalItems}</b></button>
@@ -204,13 +222,14 @@ export default function PosPage() {
         </nav>
       )}
 
-      {searchOpen && activeView === "sell" && (
-        <label className="global-search"><span>⌕</span><input ref={searchRef} value={query} onChange={(event) => { setQuery(event.target.value); setBrowseMode("products"); setActiveCategory("all"); }} placeholder="Nom, SKU ou code-barres…" aria-label="Rechercher un produit"/><button onClick={() => { setQuery(""); setSearchOpen(false); setBrowseMode("categories"); }}>×</button></label>
-      )}
-
       {activeView === "sell" ? (
         <div className="pos-workbench">
           <section className="browse-panel">
+            <div className={searchOpen ? "catalog-controlbar focused" : "catalog-controlbar"}>
+              <button className="filter-icon active" onClick={() => { setActiveCategory("all"); setBrowseMode("products"); }} aria-label="Afficher tous les produits">✦</button>
+              <button className="filter-icon" onClick={() => setBrowseMode("categories")} aria-label="Afficher les catégories">▦</button>
+              <label><span>⌕</span><input ref={searchRef} value={query} onFocus={() => setSearchOpen(true)} onBlur={() => setSearchOpen(false)} onChange={(event) => { setQuery(event.target.value); setBrowseMode("products"); setActiveCategory("all"); }} placeholder="Rechercher par nom, SKU ou code-barres…" aria-label="Rechercher un produit"/><kbd>⌨</kbd></label>
+            </div>
             <div className="sale-heading">
               <div><p>VENTE EN COURS · TICKET #{String(421 + receiptSequence).padStart(5, "0")}</p><h1>Nouvelle vente</h1>{lastAddedProduct && <small>{lastAddedProduct.name} ajouté au panier</small>}</div>
               <button onClick={showTopSellers}>★ Meilleures ventes</button>
@@ -230,7 +249,10 @@ export default function PosPage() {
               </>
             ) : (
               <>
-                <div className="product-browser-heading"><button onClick={() => { setBrowseMode("categories"); setQuery(""); }}>← Catégories</button><div><h2>{query ? "Résultats de recherche" : activeCategoryLabel}</h2><p>{visibleProducts.length} articles disponibles</p></div></div>
+                <div className="category-shortcuts" aria-label="Filtres de catégories">
+                  {saleCategories.map((category, index) => <button className={`category-shortcut tone-${index + 1} ${activeCategory === category.id ? "active" : ""}`} key={category.id} onClick={() => openCategory(category.id)} aria-label={`Filtrer ${category.label}`}><span>{category.icon}</span><strong>{category.label}</strong><small>{products.filter((product) => product.category === category.id).length}</small></button>)}
+                </div>
+                <div className="product-browser-heading"><button onClick={() => { setActiveCategory("all"); setQuery(""); }}>✦ Tous</button><div><h2>{query ? "Résultats de recherche" : activeCategoryLabel}</h2><p>{visibleProducts.length} articles disponibles</p></div></div>
                 <div className="reference-product-grid">
                   {visibleProducts.map((product) => (
                     <button className={lastAddedId === product.id ? "reference-product added" : "reference-product"} key={product.id} disabled={orderLocked} onClick={() => addToCart(product.id)} aria-label={`Ajouter ${product.name}`}>
@@ -247,7 +269,7 @@ export default function PosPage() {
             <div className="order-tools">
               <button disabled={!selectedCartItem || orderLocked} onClick={() => selectedCartItem && updateQuantity(selectedCartItem.id, -selectedCartItem.quantity)}>Supprimer</button>
               <button disabled={!selectedCartItem || orderLocked} onClick={() => selectedCartItem && updateQuantity(selectedCartItem.id, 1)}>Quantité +1</button>
-              <span>{selectedCartItem ? "1 sélectionné" : "Sélectionnez un article"}</span>
+              <span>{selectedCartItem ? "Ismail · 1 sélectionné" : "Caissier · Ismail"}</span>
               <button className="close-order" onClick={() => setMobileCartOpen(false)} aria-label="Fermer le panier">×</button>
             </div>
             <button className="order-customer" onClick={() => setCustomerPickerOpen(true)}><span>♙</span><div><small>CLIENT</small><strong>{selectedCustomer}</strong></div><b>Modifier</b></button>
@@ -278,7 +300,7 @@ export default function PosPage() {
         </section>
       )}
 
-      {lastAddedProduct && <div className="action-toast" role="status"><span>✓</span><div><strong>{lastAddedProduct.name} ajouté</strong><small>Panier · {totalItems} article{totalItems > 1 ? "s" : ""}</small></div></div>}
+      {(notice || lastAddedProduct) && <div className="action-toast" role="status"><span>{notice ? "i" : "✓"}</span><div><strong>{notice ?? `${lastAddedProduct?.name} ajouté`}</strong><small>{notice ? "Action de démonstration" : `Panier · ${totalItems} article${totalItems > 1 ? "s" : ""}`}</small></div></div>}
 
       {customerPickerOpen && <div className="modal-backdrop" role="presentation"><section className="picker-dialog" role="dialog" aria-modal="true" aria-labelledby="customer-picker-title"><div className="dialog-heading"><div><p>CLIENT DU TICKET</p><h2 id="customer-picker-title">Choisir un client</h2></div><button onClick={() => setCustomerPickerOpen(false)} aria-label="Fermer la sélection client">×</button></div><div className="picker-list">{customers.map((customer) => <button key={customer.name} onClick={() => { setSelectedCustomer(customer.name); setCustomerPickerOpen(false); }}><span>{customer.name.slice(0, 2).toUpperCase()}</span><div><strong>{customer.name}</strong><small>{customer.tag} · {customer.orders} commandes</small></div><b>›</b></button>)}</div></section></div>}
 
