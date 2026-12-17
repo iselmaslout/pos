@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { categories, filterProducts, formatMoney, products } from "@/lib/catalog";
 
@@ -72,31 +73,31 @@ export default function PosPage() {
   return (
     <main className="app-shell">
       <aside className="sidebar" aria-label="Navigation principale">
-        <div className="brand-mark">A</div>
+        <div className="brand-mark"><span>A</span><small>Atlas</small></div>
         <nav>
-          <button className="nav-item active" aria-label="Point de vente">⌘</button>
-          <button className="nav-item" aria-label="Tableau de bord">▥</button>
-          <button className="nav-item" aria-label="Catalogue">▦</button>
-          <button className="nav-item" aria-label="Clients">♙</button>
+          <button className="nav-item active" aria-label="Point de vente"><b>⌘</b><span>Vendre</span></button>
+          <button className="nav-item" aria-label="Tableau de bord"><b>▥</b><span>Rapports</span></button>
+          <button className="nav-item" aria-label="Catalogue"><b>▦</b><span>Articles</span></button>
+          <button className="nav-item" aria-label="Clients"><b>♙</b><span>Clients</span></button>
         </nav>
-        <button className="profile" aria-label="Profil">IM</button>
+        <button className="profile" aria-label="Profil"><span>IM</span><small>Ismail</small></button>
       </aside>
 
       <section className="workspace">
         <header className="topbar">
           <div>
-            <p className="eyebrow">POINT DE VENTE</p>
-            <h1>Bonjour Ismail <span aria-hidden="true">👋</span></h1>
+            <p className="eyebrow">CAISSE PRINCIPALE · #01</p>
+            <h1>Nouvelle vente</h1>
           </div>
           <div className="topbar-actions">
-            <div className="status-pill"><span /> En ligne</div>
-            <button className="icon-button" aria-label="Notifications">♢</button>
+            <div className="status-pill"><span /> Synchronisé</div>
+            <button className="cashier-chip" aria-label="Profil"><span>IM</span><strong>Ismail</strong></button>
           </div>
         </header>
 
         <div className="store-strip">
-          <div><span className="store-icon">⌂</span><strong>M3alam Store</strong><small>Casablanca</small></div>
-          <div className="shift"><span className="live-dot" /> Quart ouvert <b>01:53 PM</b></div>
+          <div><span className="store-icon">⌂</span><strong>M3alam Store</strong><small>Casablanca · Entrepôt principal</small></div>
+          <div className="shift"><span className="live-dot" /> Caisse ouverte <b>depuis 08:42</b></div>
         </div>
 
         <div className="sales-layout">
@@ -132,20 +133,22 @@ export default function PosPage() {
             </div>
 
             <div className="section-heading">
-              <div><h2>Produits</h2><p>{visibleProducts.length} articles disponibles</p></div>
-              <button className="view-button">▦</button>
+              <div><h2>Choisir un produit</h2><p>{visibleProducts.length} articles disponibles · Touchez une carte pour l’ajouter</p></div>
+              <span className="keyboard-hint">Scanner prêt <b>●</b></span>
             </div>
 
             <div className="product-grid">
               {visibleProducts.map((product) => (
-                <button className="product-card" key={product.id} onClick={() => addToCart(product.id)}>
-                  <span className="product-art" style={{ background: product.accent }} aria-hidden="true">
-                    {product.emoji}
+                <button className="product-card" key={product.id} onClick={() => addToCart(product.id)} aria-label={`Ajouter ${product.name}`}>
+                  <span className="product-art" style={{ background: product.accent }}>
+                    <Image src={product.image} alt={product.name} fill loading={product.id === "water" ? "eager" : "lazy"} sizes="(max-width: 640px) 45vw, (max-width: 1180px) 25vw, 220px" style={{ objectPosition: product.imagePosition }} />
+                    <span className={product.stock <= 12 ? "stock low" : "stock"}>{product.stock} en stock</span>
                   </span>
-                  <span className="stock">{product.stock} en stock</span>
-                  <strong>{product.name}</strong>
-                  <span className="price">{formatMoney(product.price)}</span>
-                  <span className="add-product">+</span>
+                  <span className="product-copy">
+                    <small>{product.sku} · {product.unit}</small>
+                    <strong>{product.name}</strong>
+                    <span className="price-row"><b>{formatMoney(product.price)}</b><i>Ajouter <strong>＋</strong></i></span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -153,21 +156,21 @@ export default function PosPage() {
 
           <aside className={mobileCartOpen ? "cart-panel mobile-open" : "cart-panel"}>
             <div className="cart-header">
-              <div><p className="eyebrow">COMMANDE EN COURS</p><h2>Panier <span>{totalItems}</span></h2></div>
+              <div><p className="eyebrow">TICKET #00421</p><h2>Commande <span>{totalItems}</span></h2></div>
               <div className="cart-header-actions">
                 <button className="ghost-button" onClick={() => setCart({})}>Vider</button>
                 <button className="close-cart" onClick={() => setMobileCartOpen(false)} aria-label="Fermer le panier">×</button>
               </div>
             </div>
 
-            <button className="customer-button"><span>♙</span><div><small>CLIENT</small><strong>Client de passage</strong></div><b>›</b></button>
+            <div className="customer-button"><span>♙</span><div><small>CLIENT</small><strong>Client de passage</strong></div><b>Standard</b></div>
 
             <div className="cart-items">
               {cartItems.length === 0 ? (
                 <div className="empty-cart"><span>🛒</span><strong>Votre panier est vide</strong><p>Ajoutez un produit pour commencer.</p></div>
               ) : cartItems.map((item) => (
                 <article className="cart-item" key={item.id}>
-                  <span className="cart-thumb" style={{ background: item.accent }}>{item.emoji}</span>
+                  <span className="cart-thumb" style={{ background: item.accent }}><Image src={item.image} alt="" fill sizes="56px" style={{ objectPosition: item.imagePosition }} /></span>
                   <div className="cart-info"><strong>{item.name}</strong><small>{formatMoney(item.price)} / {item.unit}</small></div>
                   <div className="quantity-control">
                     <button onClick={() => updateQuantity(item.id, -1)} aria-label={`Retirer ${item.name}`}>−</button>

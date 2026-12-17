@@ -4,10 +4,16 @@ test("desktop POS keeps the catalogue and cart visible", async ({ browser }) => 
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: /Bonjour Ismail/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nouvelle vente" })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Navigation principale" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: /Panier/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Commande/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Encaisser/ })).toBeEnabled();
+
+  const productCard = page.getByRole("button", { name: "Ajouter Eau minérale 1 L" });
+  const productCardBox = await productCard.boundingBox();
+  const checkoutBox = await page.getByRole("button", { name: /Encaisser/ }).boundingBox();
+  expect(productCardBox?.height).toBeGreaterThanOrEqual(240);
+  expect(checkoutBox?.height).toBeGreaterThanOrEqual(56);
 
   await page.getByRole("button", { name: /Encaisser/ }).click();
   await expect(page.getByRole("dialog", { name: "Encaisser la commande" })).toBeVisible();
