@@ -11,9 +11,24 @@ test("desktop POS follows category, order and payment workflow", async ({ browse
   await expect(order).toBeVisible();
   await expect(order.getByText("Aucun article")).toBeVisible();
   await expect(toolbar.getByRole("button", { name: /F10 Paiement/ })).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "Parcourir les catégories" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ouvrir / })).toHaveCount(8);
 
-  await page.getByRole("button", { name: "Filtrer Boissons" }).click();
+  await page.getByRole("button", { name: "Ouvrir Boissons", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Boissons" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retour aux catégories/ })).toBeVisible();
+
+  const browse = page.getByTestId("browse-panel");
+  const ltrOrderBox = await order.boundingBox();
+  const ltrBrowseBox = await browse.boundingBox();
+  expect(ltrOrderBox?.x).toBeLessThan(ltrBrowseBox?.x ?? 0);
+  await toolbar.getByRole("button", { name: "Passer en mode droite à gauche" }).click();
+  await expect(page.locator("main")).toHaveAttribute("dir", "rtl");
+  const rtlOrderBox = await order.boundingBox();
+  const rtlBrowseBox = await browse.boundingBox();
+  expect(rtlOrderBox?.x).toBeGreaterThan(rtlBrowseBox?.x ?? 0);
+  await expect(page.getByRole("status")).toContainText("Affichage droite à gauche activé");
+  await expect(page.getByRole("status")).toBeHidden();
 
   const product = page.getByRole("button", { name: "Ajouter Eau minérale 1 L" });
   const productBox = await product.boundingBox();
@@ -61,8 +76,9 @@ test("mobile POS keeps the reference workflow touch friendly", async ({ browser 
   await expect(page.getByRole("navigation", { name: "Barre d’actions" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Panier 0 articles/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Commande" })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Ouvrir / })).toHaveCount(8);
 
-  await page.getByRole("button", { name: "Filtrer Snacks" }).click();
+  await page.getByRole("button", { name: "Ouvrir Snacks" }).click();
   await expect(page.getByRole("heading", { name: "Snacks" })).toBeVisible();
   await page.getByRole("button", { name: "Ajouter Chips salées 100 g" }).click();
   await expect(page.getByRole("button", { name: /Panier 1 articles/ })).toBeVisible();

@@ -8,6 +8,7 @@ type Cart = Record<string, number>;
 type PaymentMethod = "cash" | "card" | "mixed";
 type AppView = "sell" | "reports" | "catalog" | "customers";
 type BrowseMode = "categories" | "products";
+type LayoutDirection = "ltr" | "rtl";
 
 type CompletedSale = {
   receipt: string;
@@ -37,15 +38,20 @@ const customers = [
 ];
 
 const categoryImages: Record<string, string> = {
-  drinks: "/products/drinks.png",
+  bakery: "/products/biscuit.png",
+  drinks: "/products/water.png",
   snacks: "/products/snacks.png",
   grocery: "/products/grocery.png",
-  home: "/products/soap.png",
+  juice: "/products/drinks.png",
+  "hot-drinks": "/products/coffee.png",
+  hygiene: "/products/soap.png",
+  home: "/products/home.png",
 };
 
 export default function PosPage() {
   const [activeView, setActiveView] = useState<AppView>("sell");
-  const [browseMode, setBrowseMode] = useState<BrowseMode>("products");
+  const [browseMode, setBrowseMode] = useState<BrowseMode>("categories");
+  const [layoutDirection, setLayoutDirection] = useState<LayoutDirection>("ltr");
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<Cart>({});
@@ -94,6 +100,14 @@ export default function PosPage() {
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
+
+  useEffect(() => {
+    const savedDirection = window.localStorage.getItem("atlas-pos-direction");
+    if (savedDirection === "ltr" || savedDirection === "rtl") {
+      const frame = window.requestAnimationFrame(() => setLayoutDirection(savedDirection));
+      return () => window.cancelAnimationFrame(frame);
+    }
+  }, []);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -147,7 +161,7 @@ export default function PosPage() {
   function startNewSale() {
     setCart({});
     setSelectedCartItemId(null);
-    setBrowseMode("products");
+    setBrowseMode("categories");
     setActiveCategory("all");
     setQuery("");
     setOrderLocked(false);
@@ -169,6 +183,15 @@ export default function PosPage() {
     setActiveCategory("all");
     setBrowseMode("products");
     setQuery("");
+  }
+
+  function toggleDirection() {
+    setLayoutDirection((current) => {
+      const nextDirection = current === "ltr" ? "rtl" : "ltr";
+      window.localStorage.setItem("atlas-pos-direction", nextDirection);
+      showNotice(nextDirection === "rtl" ? "Affichage droite à gauche activé" : "Affichage gauche à droite activé");
+      return nextDirection;
+    });
   }
 
   function openPayment(method?: PaymentMethod) {
@@ -193,7 +216,7 @@ export default function PosPage() {
   }
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" dir={layoutDirection}>
       <header className="pos-toolbar">
         <nav className="toolbar-actions" aria-label="Barre d’actions">
           <button className="tool-button" onClick={() => { setSearchOpen(true); openView("sell"); }}><span>⌕</span><small>Rechercher</small></button>
@@ -207,6 +230,7 @@ export default function PosPage() {
           <button className="tool-button save-tool" disabled={!totalItems} onClick={() => { setOrderLocked(true); showNotice("Vente enregistrée et mise en attente"); }}><kbd>F9</kbd><small>Enregistrer</small></button>
           <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
           <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => openPayment("cash")}><kbd>F12</kbd><small>Espèces</small></button>
+          <button className="tool-button direction-tool" onClick={toggleDirection} aria-label={layoutDirection === "ltr" ? "Passer en mode droite à gauche" : "Passer en mode gauche à droite"}><kbd>{layoutDirection === "ltr" ? "RTL" : "LTR"}</kbd><small>Direction</small></button>
           <button className="tool-button menu-tool" onClick={() => setMenuOpen((current) => !current)} aria-expanded={menuOpen}><span>☰</span><small>Menu</small></button>
         </nav>
         <div className="register-info"><span className="live-dot" /><strong>M3alam Store</strong><i>/</i><span>Caisse 01</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
@@ -223,8 +247,8 @@ export default function PosPage() {
       )}
 
       {activeView === "sell" ? (
-        <div className="pos-workbench">
-          <section className="browse-panel">
+        <div className="pos-workbench" data-testid="pos-workbench">
+          <section className="browse-panel" data-testid="browse-panel">
             <div className={searchOpen ? "catalog-controlbar focused" : "catalog-controlbar"}>
               <button className="filter-icon active" onClick={() => { setActiveCategory("all"); setBrowseMode("products"); }} aria-label="Afficher tous les produits">✦</button>
               <button className="filter-icon" onClick={() => setBrowseMode("categories")} aria-label="Afficher les catégories">▦</button>
@@ -249,10 +273,7 @@ export default function PosPage() {
               </>
             ) : (
               <>
-                <div className="category-shortcuts" aria-label="Filtres de catégories">
-                  {saleCategories.map((category, index) => <button className={`category-shortcut tone-${index + 1} ${activeCategory === category.id ? "active" : ""}`} key={category.id} onClick={() => openCategory(category.id)} aria-label={`Filtrer ${category.label}`}><span>{category.icon}</span><strong>{category.label}</strong><small>{products.filter((product) => product.category === category.id).length}</small></button>)}
-                </div>
-                <div className="product-browser-heading"><button onClick={() => { setActiveCategory("all"); setQuery(""); }}>✦ Tous</button><div><h2>{query ? "Résultats de recherche" : activeCategoryLabel}</h2><p>{visibleProducts.length} articles disponibles</p></div></div>
+                <div className="product-browser-heading"><button onClick={() => { setBrowseMode("categories"); setActiveCategory("all"); setQuery(""); }}>{layoutDirection === "rtl" ? "→" : "←"} Retour aux catégories</button><div><h2>{query ? "Résultats de recherche" : activeCategoryLabel}</h2><p>{visibleProducts.length} articles disponibles</p></div></div>
                 <div className="reference-product-grid">
                   {visibleProducts.map((product) => (
                     <button className={lastAddedId === product.id ? "reference-product added" : "reference-product"} key={product.id} disabled={orderLocked} onClick={() => addToCart(product.id)} aria-label={`Ajouter ${product.name}`}>
