@@ -6,6 +6,7 @@ x-erpnext-image: &erpnext_image
 x-erpnext-volumes: &erpnext_volumes
   - sites:/home/frappe/frappe-bench/sites
   - logs:/home/frappe/frappe-bench/logs
+  - ../../frappe-apps/atlas_pos:/home/frappe/frappe-bench/apps/atlas_pos
 
 services:
   backend:
@@ -73,6 +74,10 @@ services:
           --db-root-password="$$DB_ROOT_PASSWORD"
           --install-app erpnext
           --set-default "$$SITE_NAME";
+        fi;
+        if bench --site "$$SITE_NAME" list-apps | grep -qx atlas_pos;
+        then echo "Atlas POS is already installed";
+        else bench --site "$$SITE_NAME" install-app atlas_pos;
         fi;
     environment:
       SITE_NAME: ${SITE_NAME}

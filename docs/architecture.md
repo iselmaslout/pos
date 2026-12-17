@@ -38,7 +38,7 @@ Direct browser access to unrestricted ERPNext resource APIs will not be the prod
 
 - `apps/web`: mobile-first Next.js PWA.
 - `infra/erpnext`: pinned local ERPNext environment.
-- `frappe-apps/atlas_pos`: custom Frappe application, introduced in the next backend milestone.
+- `frappe-apps/atlas_pos`: custom Frappe application containing authenticated APIs and domain services.
 - `fixtures`: repeatable QA data.
 
 ## Security rules

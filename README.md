@@ -9,6 +9,7 @@ ERPNext is the source of truth for products, item groups, prices, warehouses, st
 ```text
 apps/web/          Responsive Next.js POS and SaaS interface
 infra/erpnext/     Pinned local ERPNext/Frappe Docker environment
+frappe-apps/       Custom Frappe applications; ERPNext core remains untouched
 fixtures/          QA catalogue and import fixtures
 docs/              Architecture decisions and integration contracts
 ```
@@ -30,6 +31,7 @@ docker compose up -d
 ```
 
 The local ERPNext frontend is mapped to port `8084` to avoid Cloud system ports.
+The compose environment mounts and installs the local `atlas_pos` Frappe app automatically.
 
 The official ERPNext image is large. Allow at least 10 GB of free Docker storage for images and development data; Docker's `vfs` storage driver can require substantially more because it copies filesystem layers.
 
