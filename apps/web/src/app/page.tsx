@@ -185,13 +185,10 @@ export default function PosPage() {
     setQuery("");
   }
 
-  function toggleDirection() {
-    setLayoutDirection((current) => {
-      const nextDirection = current === "ltr" ? "rtl" : "ltr";
-      window.localStorage.setItem("atlas-pos-direction", nextDirection);
-      showNotice(nextDirection === "rtl" ? "Affichage droite à gauche activé" : "Affichage gauche à droite activé");
-      return nextDirection;
-    });
+  function setDirection(direction: LayoutDirection) {
+    setLayoutDirection(direction);
+    window.localStorage.setItem("atlas-pos-direction", direction);
+    showNotice(direction === "rtl" ? "Affichage droite à gauche activé" : "Affichage gauche à droite activé");
   }
 
   function openPayment(method?: PaymentMethod) {
@@ -219,6 +216,7 @@ export default function PosPage() {
     <main className="app-shell" dir={layoutDirection}>
       <header className="pos-toolbar">
         <nav className="toolbar-actions" aria-label="Barre d’actions">
+          <button className="tool-button menu-tool" onClick={() => setMenuOpen((current) => !current)} aria-expanded={menuOpen}><span>☰</span><small>Menu</small></button>
           <button className="tool-button" onClick={() => { setSearchOpen(true); openView("sell"); }}><span>⌕</span><small>Rechercher</small></button>
           <button className="tool-button" onClick={() => setCustomerPickerOpen(true)}><span>♙</span><small>Client</small></button>
           <button className="tool-button secondary-tool" onClick={() => showNotice("Transfert de ticket prêt")}><span>⇄</span><small>Transférer</small></button>
@@ -230,20 +228,32 @@ export default function PosPage() {
           <button className="tool-button save-tool" disabled={!totalItems} onClick={() => { setOrderLocked(true); showNotice("Vente enregistrée et mise en attente"); }}><kbd>F9</kbd><small>Enregistrer</small></button>
           <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
           <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => openPayment("cash")}><kbd>F12</kbd><small>Espèces</small></button>
-          <button className="tool-button direction-tool" onClick={toggleDirection} aria-label={layoutDirection === "ltr" ? "Passer en mode droite à gauche" : "Passer en mode gauche à droite"}><kbd>{layoutDirection === "ltr" ? "RTL" : "LTR"}</kbd><small>Direction</small></button>
-          <button className="tool-button menu-tool" onClick={() => setMenuOpen((current) => !current)} aria-expanded={menuOpen}><span>☰</span><small>Menu</small></button>
         </nav>
         <div className="register-info"><span className="live-dot" /><strong>M3alam Store</strong><i>/</i><span>Caisse 01</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
         <button className="mobile-cart-trigger" onClick={() => setMobileCartOpen(true)} aria-label={`Panier ${totalItems} articles`}>🛒<b>{totalItems}</b></button>
       </header>
 
       {menuOpen && (
-        <nav className="main-menu" aria-label="Menu principal">
-          <button onClick={() => openView("sell")}><span>⌘</span><div><strong>Point de vente</strong><small>Créer une nouvelle vente</small></div></button>
-          <button onClick={() => openView("reports")}><span>▥</span><div><strong>Tableau de bord</strong><small>Ventes et performances</small></div></button>
-          <button onClick={() => openView("catalog")}><span>▦</span><div><strong>Catalogue</strong><small>Produits et inventaire</small></div></button>
-          <button onClick={() => openView("customers")}><span>♙</span><div><strong>Clients</strong><small>Profils et fidélité</small></div></button>
-        </nav>
+        <>
+          <button className="menu-backdrop" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu" />
+          <nav className="main-menu" aria-label="Menu principal" dir="ltr" data-testid="main-sidebar">
+            <div className="menu-heading"><div><span>AP</span><div><strong>Atlas POS</strong><small>M3alam Store · Caisse 01</small></div></div><button onClick={() => setMenuOpen(false)} aria-label="Fermer la barre latérale">×</button></div>
+            <div className="menu-links">
+              <button onClick={() => openView("sell")}><span>⌘</span><div><strong>Point de vente</strong><small>Créer une nouvelle vente</small></div></button>
+              <button onClick={() => openView("reports")}><span>▥</span><div><strong>Tableau de bord</strong><small>Ventes et performances</small></div></button>
+              <button onClick={() => openView("catalog")}><span>▦</span><div><strong>Catalogue</strong><small>Produits et inventaire</small></div></button>
+              <button onClick={() => openView("customers")}><span>♙</span><div><strong>Clients</strong><small>Profils et fidélité</small></div></button>
+            </div>
+            <section className="menu-settings" aria-labelledby="direction-title">
+              <p>PARAMÈTRES</p>
+              <div className="setting-heading"><div><strong id="direction-title">Direction de l’interface</strong><small>Choisissez le sens d’affichage du POS</small></div><span>{layoutDirection.toUpperCase()}</span></div>
+              <div className="direction-options" role="group" aria-label="Direction de l’interface">
+                <button className={layoutDirection === "ltr" ? "active" : ""} aria-pressed={layoutDirection === "ltr"} onClick={() => setDirection("ltr")}><b>LTR</b><small>Gauche → droite</small></button>
+                <button className={layoutDirection === "rtl" ? "active" : ""} aria-pressed={layoutDirection === "rtl"} onClick={() => setDirection("rtl")}><b>RTL</b><small>Droite ← gauche</small></button>
+              </div>
+            </section>
+          </nav>
+        </>
       )}
 
       {activeView === "sell" ? (

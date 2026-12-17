@@ -22,12 +22,27 @@ test("desktop POS follows category, order and payment workflow", async ({ browse
   const ltrOrderBox = await order.boundingBox();
   const ltrBrowseBox = await browse.boundingBox();
   expect(ltrOrderBox?.x).toBeLessThan(ltrBrowseBox?.x ?? 0);
-  await toolbar.getByRole("button", { name: "Passer en mode droite à gauche" }).click();
+
+  await toolbar.getByRole("button", { name: /Menu/ }).click();
+  const sidebar = page.getByRole("navigation", { name: "Menu principal" });
+  await expect(sidebar).toBeVisible();
+  expect((await sidebar.boundingBox())?.x).toBeLessThanOrEqual(1);
+  await expect(sidebar.getByRole("button", { name: /^LTR/ })).toHaveAttribute("aria-pressed", "true");
+  await sidebar.getByRole("button", { name: /^RTL/ }).click();
   await expect(page.locator("main")).toHaveAttribute("dir", "rtl");
+  await expect(sidebar.getByRole("button", { name: /^RTL/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await browse.evaluate((element) => window.getComputedStyle(element).textAlign)).toBe("right");
   const rtlOrderBox = await order.boundingBox();
   const rtlBrowseBox = await browse.boundingBox();
   expect(rtlOrderBox?.x).toBeGreaterThan(rtlBrowseBox?.x ?? 0);
   await expect(page.getByRole("status")).toContainText("Affichage droite à gauche activé");
+
+  await sidebar.getByRole("button", { name: /^LTR/ }).click();
+  await expect(page.locator("main")).toHaveAttribute("dir", "ltr");
+  await expect(sidebar.getByRole("button", { name: /^LTR/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await browse.evaluate((element) => window.getComputedStyle(element).textAlign)).toBe("left");
+  expect((await sidebar.boundingBox())?.x).toBeLessThanOrEqual(1);
+  await sidebar.getByRole("button", { name: "Fermer la barre latérale" }).click();
   await expect(page.getByRole("status")).toBeHidden();
 
   const product = page.getByRole("button", { name: "Ajouter Eau minérale 1 L" });
@@ -77,6 +92,15 @@ test("mobile POS keeps the reference workflow touch friendly", async ({ browser 
   await expect(page.getByRole("button", { name: /Panier 0 articles/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Commande" })).toBeHidden();
   await expect(page.getByRole("button", { name: /^Ouvrir / })).toHaveCount(8);
+
+  await page.getByRole("button", { name: /Menu/ }).click();
+  const sidebar = page.getByRole("navigation", { name: "Menu principal" });
+  await expect(sidebar).toBeVisible();
+  expect((await sidebar.boundingBox())?.x).toBeLessThanOrEqual(1);
+  await sidebar.getByRole("button", { name: /^RTL/ }).click();
+  await expect(page.locator("main")).toHaveAttribute("dir", "rtl");
+  expect((await sidebar.boundingBox())?.x).toBeLessThanOrEqual(1);
+  await sidebar.getByRole("button", { name: "Fermer la barre latérale" }).click();
 
   await page.getByRole("button", { name: "Ouvrir Snacks" }).click();
   await expect(page.getByRole("heading", { name: "Snacks" })).toBeVisible();
