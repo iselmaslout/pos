@@ -15,6 +15,25 @@ test("desktop POS keeps the catalogue and cart visible", async ({ browser }) => 
   expect(productCardBox?.height).toBeGreaterThanOrEqual(240);
   expect(checkoutBox?.height).toBeGreaterThanOrEqual(56);
 
+  await productCard.click();
+  await expect(page.getByRole("heading", { name: /Commande 4/ })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Eau minérale 1 L ajouté");
+
+  await page.getByRole("button", { name: "Tableau de bord" }).click();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Performance du magasin" })).toBeVisible();
+  await page.getByRole("button", { name: "Catalogue" }).click();
+  await expect(page.getByRole("heading", { name: "Catalogue produits" })).toBeVisible();
+  await page.getByRole("button", { name: "Clients" }).click();
+  await expect(page.getByRole("heading", { name: "Fichier clients" })).toBeVisible();
+  await page.getByRole("button", { name: "Point de vente" }).click();
+  await expect(page.getByRole("heading", { name: "Nouvelle vente" })).toBeVisible();
+
+  await page.getByRole("button", { name: /Client de passage/ }).click();
+  await expect(page.getByRole("dialog", { name: "Choisir un client" })).toBeVisible();
+  await page.getByRole("button", { name: /Sara El Amrani/ }).click();
+  await expect(page.getByRole("button", { name: /Sara El Amrani/ })).toBeVisible();
+
   await page.getByRole("button", { name: /Encaisser/ }).click();
   await expect(page.getByRole("dialog", { name: "Encaisser la commande" })).toBeVisible();
   await page.getByRole("button", { name: "Carte" }).click();
