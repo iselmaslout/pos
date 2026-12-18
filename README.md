@@ -18,9 +18,12 @@ docs/              Architecture decisions and integration contracts
 
 ```bash
 cd apps/web
+cp .env.example .env
 npm install
 npm run dev
 ```
+
+`ERPNEXT_URL` is server-only. Next.js proxies browser requests through `/erpnext`, so ERPNext sessions work without exposing the backend URL to the client or requiring CORS configuration. The default points to `http://localhost:8084`; use `http://host.docker.internal:8084` when Next.js itself runs in Docker Desktop.
 
 ## Start ERPNext
 

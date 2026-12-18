@@ -1,14 +1,22 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { categories, filterProducts, formatMoney, products } from "@/lib/catalog";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { filterProductList, formatMoney, type Category, type Product } from "@/lib/catalog";
+import {
+  getPosBootstrap,
+  isAuthenticationError,
+  login,
+  mapBootstrapToCatalog,
+  type PosBootstrap,
+} from "@/lib/erpnext";
 
 type Cart = Record<string, number>;
 type PaymentMethod = "cash" | "card" | "mixed";
 type AppView = "sell" | "reports" | "catalog" | "customers";
 type BrowseMode = "categories" | "products";
 type LayoutDirection = "ltr" | "rtl";
+type ConnectionState = "loading" | "authentication" | "ready" | "error";
 
 type CompletedSale = {
   receipt: string;
@@ -46,6 +54,11 @@ const categoryImages: Record<string, string> = {
   "hot-drinks": "/products/coffee.png",
   hygiene: "/products/soap.png",
   home: "/products/home.png",
+  Boissons: "/products/drinks.png",
+  Snacks: "/products/snacks.png",
+  "Épicerie": "/products/grocery.png",
+  "Hygiène": "/products/soap.png",
+  Maison: "/products/home.png",
 };
 
 export default function PosPage() {
@@ -69,12 +82,63 @@ export default function PosPage() {
   const [customerPickerOpen, setCustomerPickerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [posProfile, setPosProfile] = useState<PosBootstrap["profile"] | null>(null);
+  const [connectionState, setConnectionState] = useState<ConnectionState>("loading");
+  const [connectionError, setConnectionError] = useState("");
+  const [username, setUsername] = useState("Administrator");
+  const [password, setPassword] = useState("");
+  const [loginPending, setLoginPending] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const loadCatalog = useCallback(async (signal?: AbortSignal) => {
+    try {
+      const bootstrap = await getPosBootstrap(signal);
+      const catalog = mapBootstrapToCatalog(bootstrap);
+      setCategories(catalog.categories);
+      setProducts(catalog.products);
+      setPosProfile(bootstrap.profile);
+      if (bootstrap.profile.customer) setSelectedCustomer(bootstrap.profile.customer);
+      setConnectionState("ready");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (isAuthenticationError(error)) {
+        setConnectionState("authentication");
+        return;
+      }
+      setConnectionError(error instanceof Error ? error.message : "Impossible de charger ERPNext.");
+      setConnectionState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void getPosBootstrap(controller.signal)
+      .then((bootstrap) => {
+        const catalog = mapBootstrapToCatalog(bootstrap);
+        setCategories(catalog.categories);
+        setProducts(catalog.products);
+        setPosProfile(bootstrap.profile);
+        if (bootstrap.profile.customer) setSelectedCustomer(bootstrap.profile.customer);
+        setConnectionState("ready");
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        if (isAuthenticationError(error)) {
+          setConnectionState("authentication");
+          return;
+        }
+        setConnectionError(error instanceof Error ? error.message : "Impossible de charger ERPNext.");
+        setConnectionState("error");
+      });
+    return () => controller.abort();
+  }, []);
 
   const saleCategories = categories.filter((category) => category.id !== "all");
   const visibleProducts = useMemo(
-    () => filterProducts(activeCategory, query),
-    [activeCategory, query],
+    () => filterProductList(products, activeCategory, query),
+    [activeCategory, products, query],
   );
   const cartItems = products
     .filter((product) => cart[product.id])
@@ -212,6 +276,58 @@ export default function PosPage() {
     setMobileCartOpen(false);
   }
 
+  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginPending(true);
+    setConnectionError("");
+    try {
+      await login(username, password);
+      setPassword("");
+      setConnectionState("loading");
+      await loadCatalog();
+    } catch (error) {
+      setConnectionError(error instanceof Error ? error.message : "Connexion refusée.");
+      setConnectionState("authentication");
+    } finally {
+      setLoginPending(false);
+    }
+  }
+
+  if (connectionState !== "ready") {
+    return (
+      <main className="connection-shell">
+        <section className="connection-card" aria-live="polite">
+          <span className="connection-logo">AP</span>
+          <p>ATLAS POS · ERPNEXT</p>
+          {connectionState === "loading" ? (
+            <>
+              <h1>Chargement du point de vente</h1>
+              <p className="connection-copy">Connexion au catalogue, aux prix et au stock ERPNext…</p>
+              <div className="connection-progress" />
+            </>
+          ) : connectionState === "authentication" ? (
+            <>
+              <h1>Connexion caisse</h1>
+              <p className="connection-copy">Utilisez votre compte ERPNext autorisé pour Main POS.</p>
+              <form onSubmit={handleLogin}>
+                <label>Utilisateur<input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required /></label>
+                <label>Mot de passe<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required /></label>
+                {connectionError && <strong className="connection-error">{connectionError}</strong>}
+                <button disabled={loginPending}>{loginPending ? "Connexion…" : "Se connecter"}</button>
+              </form>
+            </>
+          ) : (
+            <>
+              <h1>ERPNext indisponible</h1>
+              <p className="connection-copy">{connectionError || "Le catalogue ne peut pas être chargé."}</p>
+              <button onClick={() => { setConnectionState("loading"); setConnectionError(""); void loadCatalog(); }}>Réessayer</button>
+            </>
+          )}
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell" dir={layoutDirection}>
       <header className="pos-toolbar">
@@ -229,7 +345,7 @@ export default function PosPage() {
           <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
           <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => openPayment("cash")}><kbd>F12</kbd><small>Espèces</small></button>
         </nav>
-        <div className="register-info"><span className="live-dot" /><strong>M3alam Store</strong><i>/</i><span>Caisse 01</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
+        <div className="register-info"><span className="live-dot" /><strong>{posProfile?.company}</strong><i>/</i><span>{posProfile?.name}</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
         <button className="mobile-cart-trigger" onClick={() => setMobileCartOpen(true)} aria-label={`Panier ${totalItems} articles`}>🛒<b>{totalItems}</b></button>
       </header>
 
@@ -237,7 +353,7 @@ export default function PosPage() {
         <>
           <button className="menu-backdrop" onClick={() => setMenuOpen(false)} aria-label="Fermer le menu" />
           <nav className="main-menu" aria-label="Menu principal" dir="ltr" data-testid="main-sidebar">
-            <div className="menu-heading"><div><span>AP</span><div><strong>Atlas POS</strong><small>M3alam Store · Caisse 01</small></div></div><button onClick={() => setMenuOpen(false)} aria-label="Fermer la barre latérale">×</button></div>
+            <div className="menu-heading"><div><span>AP</span><div><strong>Atlas POS</strong><small>{posProfile?.company} · {posProfile?.name}</small></div></div><button onClick={() => setMenuOpen(false)} aria-label="Fermer la barre latérale">×</button></div>
             <div className="menu-links">
               <button onClick={() => openView("sell")}><span>⌘</span><div><strong>Point de vente</strong><small>Créer une nouvelle vente</small></div></button>
               <button onClick={() => openView("reports")}><span>▥</span><div><strong>Tableau de bord</strong><small>Ventes et performances</small></div></button>
@@ -275,7 +391,7 @@ export default function PosPage() {
                 <div className="category-gallery">
                   {saleCategories.map((category) => (
                     <button key={category.id} onClick={() => openCategory(category.id)} aria-label={`Ouvrir ${category.label}`}>
-                      <span className="category-photo"><Image src={categoryImages[category.id]} alt="" fill sizes="(max-width: 700px) 46vw, 230px"/></span>
+                      <span className="category-photo"><Image src={categoryImages[category.id] ?? "/products/grocery.png"} alt="" fill sizes="(max-width: 700px) 46vw, 230px"/></span>
                       <span className="category-name"><strong>{category.label}</strong><small>{products.filter((product) => product.category === category.id).length} articles</small></span>
                     </button>
                   ))}
@@ -323,7 +439,7 @@ export default function PosPage() {
           <div className="management-heading"><div><p>M3ALAM STORE · CAISSE 01</p><h1>{viewTitles[activeView]}</h1></div><button onClick={() => openView("sell")}>＋ Nouvelle vente</button></div>
           {activeView === "reports" && <ReportsView />}
           {activeView === "catalog" && (
-            <CatalogView onSell={(productId) => { addToCart(productId); openView("sell"); setBrowseMode("products"); }}/>
+            <CatalogView products={products} onSell={(productId) => { addToCart(productId); openView("sell"); setBrowseMode("products"); }}/>
           )}
           {activeView === "customers" && (
             <CustomersView onSelect={(customer) => { setSelectedCustomer(customer); openView("sell"); }}/>
@@ -348,7 +464,7 @@ function ReportsView() {
   return <><div className="metric-grid"><article><span>Chiffre d’affaires</span><strong>12 840 MAD</strong><small>↑ 12,4% aujourd’hui</small></article><article><span>Tickets encaissés</span><strong>184</strong><small>Panier moyen · 69,78 MAD</small></article><article><span>Marge estimée</span><strong>4 365 MAD</strong><small>34% du chiffre d’affaires</small></article><article><span>Stock faible</span><strong>3 articles</strong><small>À réapprovisionner</small></article></div><div className="dashboard-grid"><article className="chart-card"><h2>Ventes par heure</h2><p>Activité de la caisse aujourd’hui</p><div className="bar-chart"><span style={{height:"28%"}}/><span style={{height:"44%"}}/><span style={{height:"35%"}}/><span style={{height:"68%"}}/><span style={{height:"84%"}}/><span style={{height:"60%"}}/><span style={{height:"92%"}}/><span style={{height:"72%"}}/></div></article><article className="activity-card"><h2>Dernières ventes</h2>{["T-000184 · 84,00 MAD","T-000183 · 126,40 MAD","T-000182 · 42,60 MAD","T-000181 · 219,00 MAD"].map((sale) => <div key={sale}><span>✓</span><strong>{sale}</strong></div>)}</article></div></>;
 }
 
-function CatalogView({ onSell }: { onSell: (productId: string) => void }) {
+function CatalogView({ products, onSell }: { products: Product[]; onSell: (productId: string) => void }) {
   return <div className="catalog-list">{products.map((product) => <article key={product.id}><span className="list-thumb" style={{background:product.accent}}><Image src={product.image} alt="" fill sizes="72px" style={{objectPosition:product.imagePosition}}/></span><div><small>{product.sku}</small><strong>{product.name}</strong><span>{product.unit}</span></div><div><small>STOCK</small><strong>{product.stock}</strong></div><div><small>PRIX</small><strong>{formatMoney(product.price)}</strong></div><button onClick={() => onSell(product.id)}>Vendre cet article</button></article>)}</div>;
 }
 

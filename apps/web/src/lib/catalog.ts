@@ -46,9 +46,13 @@ export const products: Product[] = [
 ];
 
 export function filterProducts(category: string, query: string) {
+  return filterProductList(products, category, query);
+}
+
+export function filterProductList(productList: Product[], category: string, query: string) {
   const normalizedQuery = query.trim().toLocaleLowerCase("fr");
 
-  return products.filter((product) => {
+  return productList.filter((product) => {
     const matchesCategory = category === "all" || product.category === category;
     const matchesQuery = !normalizedQuery || product.name.toLocaleLowerCase("fr").includes(normalizedQuery);
     return matchesCategory && matchesQuery;

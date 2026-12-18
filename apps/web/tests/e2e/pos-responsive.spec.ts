@@ -1,7 +1,45 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { categories, products } from "../../src/lib/catalog";
+
+async function mockErpnextCatalogue(page: Page) {
+  await page.route("**/erpnext/api/method/atlas_pos.api.v1.bootstrap.get_pos_data", async (route) => {
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: {
+          schema_version: 1,
+          profile: {
+            name: "Main POS",
+            company: "M3alam Store",
+            warehouse: "Main Store - MS",
+            selling_price_list: "Standard Selling",
+            currency: "MAD",
+            customer: "Client de passage",
+          },
+          categories: categories.filter((category) => category.id !== "all").map((category) => ({
+            id: category.id,
+            name: category.label,
+          })),
+          products: products.map((product) => ({
+            id: product.id,
+            item_code: product.sku,
+            name: product.name,
+            item_group: product.category,
+            stock_uom: product.unit,
+            image: product.image,
+            price: product.price,
+            actual_qty: product.stock,
+            available_for_sale: true,
+          })),
+        },
+      }),
+    });
+  });
+}
 
 test("desktop POS follows category, order and payment workflow", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  await mockErpnextCatalogue(page);
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Nouvelle vente" })).toBeVisible();
@@ -86,6 +124,7 @@ test("desktop POS follows category, order and payment workflow", async ({ browse
 
 test("mobile POS keeps the reference workflow touch friendly", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true });
+  await mockErpnextCatalogue(page);
   await page.goto("/");
 
   await expect(page.getByRole("navigation", { name: "Barre d’actions" })).toBeVisible();
