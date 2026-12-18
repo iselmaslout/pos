@@ -15,6 +15,7 @@ services:
     networks: [frappe]
     volumes: *erpnext_volumes
     environment:
+      PYTHONPATH: /home/frappe/frappe-bench/apps/atlas_pos
       DB_HOST: db
       DB_PORT: "3306"
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
@@ -40,6 +41,7 @@ services:
         bench set-config -g webserver_host backend;
         bench set-config -gp webserver_port 8000;
     environment:
+      PYTHONPATH: /home/frappe/frappe-bench/apps/atlas_pos
       DB_HOST: db
       DB_PORT: "3306"
       REDIS_CACHE: redis-cache:6379
@@ -67,19 +69,20 @@ services:
         do echo "Waiting for common site configuration"; sleep 5; done;
         if test -d "sites/$$SITE_NAME";
         then echo "Site $$SITE_NAME already exists";
-        else bench new-site "$$SITE_NAME"
-          --mariadb-user-host-login-scope='%'
-          --admin-password="$$ADMIN_PASSWORD"
-          --db-root-username=root
-          --db-root-password="$$DB_ROOT_PASSWORD"
-          --install-app erpnext
-          --set-default "$$SITE_NAME";
+        else bench new-site "$$SITE_NAME" \
+          --mariadb-user-host-login-scope='%' \
+          --admin-password="$$ADMIN_PASSWORD" \
+          --db-root-username=root \
+          --db-root-password="$$DB_ROOT_PASSWORD" \
+          --install-app erpnext \
+          --set-default;
         fi;
         if bench --site "$$SITE_NAME" list-apps | grep -qx atlas_pos;
         then echo "Atlas POS is already installed";
         else bench --site "$$SITE_NAME" install-app atlas_pos;
         fi;
     environment:
+      PYTHONPATH: /home/frappe/frappe-bench/apps/atlas_pos
       SITE_NAME: ${SITE_NAME}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
@@ -137,6 +140,7 @@ services:
     command: ["bench", "worker", "--queue", "long,default,short"]
     volumes: *erpnext_volumes
     environment:
+      PYTHONPATH: /home/frappe/frappe-bench/apps/atlas_pos
       FRAPPE_REDIS_CACHE: redis://redis-cache:6379
       FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
     depends_on:
@@ -150,6 +154,7 @@ services:
     command: ["bench", "worker", "--queue", "short,default"]
     volumes: *erpnext_volumes
     environment:
+      PYTHONPATH: /home/frappe/frappe-bench/apps/atlas_pos
       FRAPPE_REDIS_CACHE: redis://redis-cache:6379
       FRAPPE_REDIS_QUEUE: redis://redis-queue:6379
     depends_on:
@@ -174,6 +179,8 @@ services:
     networks: [frappe]
     command: ["bench", "schedule"]
     volumes: *erpnext_volumes
+    environment:
+      PYTHONPATH: /home/frappe/frappe-bench/apps/atlas_pos
     depends_on:
       configurator:
         condition: service_completed_successfully
