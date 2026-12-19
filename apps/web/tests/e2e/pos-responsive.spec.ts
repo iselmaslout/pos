@@ -216,6 +216,10 @@ test("mobile POS keeps the reference workflow touch friendly", async ({ browser 
   await page.getByRole("button", { name: /Menu/ }).click();
   const sidebar = page.getByRole("navigation", { name: "Menu principal" });
   await expect(sidebar).toBeVisible();
+  const registerActions = sidebar.getByRole("region", { name: "ACTIONS DE CAISSE" });
+  await expect(registerActions).toBeVisible();
+  await expect(registerActions.getByRole("button")).toHaveCount(9);
+  await expect(registerActions.getByRole("button", { name: /F10 Paiement/ })).toBeDisabled();
   expect((await sidebar.boundingBox())?.x).toBeLessThanOrEqual(1);
   await sidebar.getByRole("button", { name: /^RTL/ }).click();
   await expect(page.locator("main")).toHaveAttribute("dir", "rtl");

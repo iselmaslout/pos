@@ -444,6 +444,20 @@ export default function PosPage() {
               <button onClick={() => openView("catalog")}><span>▦</span><div><strong>Catalogue</strong><small>Produits et inventaire</small></div></button>
               <button onClick={() => openView("customers")}><span>♙</span><div><strong>Clients</strong><small>Profils et fidélité</small></div></button>
             </div>
+            <section className="mobile-register-actions" aria-labelledby="mobile-actions-title">
+              <p id="mobile-actions-title">ACTIONS DE CAISSE</p>
+              <div className="mobile-action-grid">
+                <button onClick={startNewSale}><span>＋</span><small>Nouvelle vente</small></button>
+                <button onClick={() => { setMenuOpen(false); showNotice("Transfert de ticket prêt"); }}><span>⇄</span><small>Transférer</small></button>
+                <button onClick={() => { setMenuOpen(false); showNotice(selectedCartItem ? `Remise prête pour ${selectedCartItem.name}` : "Sélectionnez un article pour appliquer une remise"); }}><span>％</span><small>Remise</small></button>
+                <button onClick={() => { setMenuOpen(false); showNotice("Commentaire du ticket prêt à être saisi"); }}><span>▣</span><small>Commentaire</small></button>
+                <button onClick={() => { setMenuOpen(false); showNotice("Sélectionnez une vente finalisée à rembourser"); }}><span>↶</span><small>Rembourser</small></button>
+                <button onClick={() => { setMenuOpen(false); showNotice("Tiroir-caisse ouvert en mode démonstration"); }}><span>▤</span><small>Tiroir</small></button>
+                <button className="save-action" disabled={!totalItems} onClick={() => { setOrderLocked(true); setMenuOpen(false); showNotice("Vente enregistrée et mise en attente"); }}><span>F9</span><small>Enregistrer</small></button>
+                <button className="pay-action" disabled={!totalItems || orderLocked} onClick={() => { setMenuOpen(false); void openPayment(); }}><span>F10</span><small>Paiement</small></button>
+                <button disabled={!totalItems || orderLocked} onClick={() => { setMenuOpen(false); void openPayment("Cash"); }}><span>F12</span><small>Espèces</small></button>
+              </div>
+            </section>
             <section className="menu-settings" aria-labelledby="direction-title">
               <p>PARAMÈTRES</p>
               <div className="setting-heading"><div><strong id="direction-title">Direction de l’interface</strong><small>Choisissez le sens d’affichage du POS</small></div><span>{layoutDirection.toUpperCase()}</span></div>
