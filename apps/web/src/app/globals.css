@@ -314,10 +314,9 @@ button:disabled { cursor: not-allowed !important; opacity: .42; }
 
 @media (max-width: 620px) {
   .pos-toolbar { height: 72px; padding: 6px 8px; gap: 7px; overflow: visible; }
-  .toolbar-actions { gap: 4px; overflow-x: auto; scrollbar-width: none; }
-  .toolbar-actions::-webkit-scrollbar { display: none; }
-  .tool-button { min-width: 59px; height: 58px; padding: 4px 6px; border-radius: 10px; }
-  .secondary-tool { display: none; }
+  .toolbar-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; overflow: hidden; }
+  .tool-button, .tool-button.menu-tool { min-width: 0; width: 100%; height: 58px; padding: 4px 3px; border-radius: 10px; }
+  .secondary-tool, .desktop-order-tool { display: none; }
   .tool-button > span { font-size: 20px; }
   .tool-button kbd { font-size: 16px; }
   .tool-button small { font-size: 7px; }

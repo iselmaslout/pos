@@ -203,10 +203,15 @@ test("mobile POS keeps the reference workflow touch friendly", async ({ browser 
   await mockErpnextCatalogue(page);
   await page.goto("/");
 
-  await expect(page.getByRole("navigation", { name: "Barre d’actions" })).toBeVisible();
+  const toolbar = page.getByRole("navigation", { name: "Barre d’actions" });
+  await expect(toolbar).toBeVisible();
+  await expect(toolbar.getByRole("button")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /Panier 0 articles/ })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "Commande" })).toBeHidden();
   await expect(page.getByRole("button", { name: /^Ouvrir / })).toHaveCount(8);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => document.documentElement.clientWidth),
+  );
 
   await page.getByRole("button", { name: /Menu/ }).click();
   const sidebar = page.getByRole("navigation", { name: "Menu principal" });

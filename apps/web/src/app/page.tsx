@@ -425,9 +425,9 @@ export default function PosPage() {
           <button className="tool-button" onClick={startNewSale}><span>＋</span><small>Nouvelle vente</small></button>
           <button className="tool-button secondary-tool" onClick={() => showNotice("Sélectionnez une vente finalisée à rembourser")}><span>↶</span><small>Rembourser</small></button>
           <button className="tool-button secondary-tool" onClick={() => showNotice("Tiroir-caisse ouvert en mode démonstration")}><span>▤</span><small>Tiroir</small></button>
-          <button className="tool-button save-tool" disabled={!totalItems} onClick={() => { setOrderLocked(true); showNotice("Vente enregistrée et mise en attente"); }}><kbd>F9</kbd><small>Enregistrer</small></button>
-          <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => void openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
-          <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => void openPayment("Cash")}><kbd>F12</kbd><small>Espèces</small></button>
+          <button className="tool-button save-tool desktop-order-tool" disabled={!totalItems} onClick={() => { setOrderLocked(true); showNotice("Vente enregistrée et mise en attente"); }}><kbd>F9</kbd><small>Enregistrer</small></button>
+          <button className="tool-button primary desktop-order-tool" disabled={!totalItems || orderLocked} onClick={() => void openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
+          <button className="tool-button desktop-order-tool" disabled={!totalItems || orderLocked} onClick={() => void openPayment("Cash")}><kbd>F12</kbd><small>Espèces</small></button>
         </nav>
         <div className="register-info"><span className="live-dot" /><strong>{posProfile?.company}</strong><i>/</i><span>{posProfile?.name}</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
         <button className="mobile-cart-trigger" onClick={() => setMobileCartOpen(true)} aria-label={`Panier ${totalItems} articles`}>🛒<b>{totalItems}</b></button>
