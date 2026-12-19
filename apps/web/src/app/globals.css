@@ -241,6 +241,7 @@ button:disabled { cursor: not-allowed !important; opacity: .42; }
 .payment-methods button.active { border-color: var(--green); background: var(--green-soft); color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
 .dialog-actions { margin-top: 20px; display: grid; grid-template-columns: 1fr 1.35fr; gap: 9px; }
 .dialog-actions button, .profile-dialog > .confirm-payment { min-height: 52px; border-radius: 11px; cursor: pointer; font-weight: 800; }
+.checkout-error { margin: 14px 0 0; padding: 11px; border-radius: 9px; background: #fff0ee; color: var(--red); font-size: 10px; font-weight: 750; line-height: 1.45; }
 .secondary-action { border: 1px solid var(--line); background: white; }
 .confirm-payment { border: 0; background: var(--green); color: white; }
 .picker-list { margin-top: 15px; display: grid; gap: 7px; }
@@ -325,6 +326,7 @@ button:disabled { cursor: not-allowed !important; opacity: .42; }
   .global-search { top: 80px; left: 8px; width: calc(100vw - 16px); }
   .pos-workbench { min-height: calc(100vh - 72px); padding: 0; }
   .browse-panel { padding: 15px 10px 28px; border: 0; }
+  .catalog-controlbar { margin-inline: -10px; }
   .sale-heading { min-height: 72px; }
   .sale-heading h1 { font-size: 20px; }
   .sale-heading > button { min-height: 38px; padding: 0 9px; font-size: 8px; }

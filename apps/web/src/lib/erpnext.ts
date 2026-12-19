@@ -4,6 +4,7 @@ const API_PREFIX = "/erpnext";
 
 export type PosBootstrap = {
   schema_version: number;
+  csrf_token: string;
   profile: {
     name: string;
     company: string;
@@ -11,6 +12,7 @@ export type PosBootstrap = {
     selling_price_list: string;
     currency: string;
     customer?: string | null;
+    payment_methods: string[];
   };
   categories: Array<{
     id: string;
@@ -28,6 +30,57 @@ export type PosBootstrap = {
     actual_qty: number;
     available_for_sale: boolean;
   }>;
+};
+
+export type PriceCartPayload = {
+  pos_profile: string;
+  customer?: string;
+  items: Array<{ item_code: string; quantity: number }>;
+};
+
+export type PricedCart = {
+  schema_version: number;
+  company: string;
+  customer: string;
+  pos_profile: string;
+  currency: string;
+  net_total: number;
+  tax_total: number;
+  grand_total: number;
+  payment_methods: string[];
+  items: Array<{
+    item_code: string;
+    name: string;
+    quantity: number;
+    rate: number;
+    amount: number;
+  }>;
+};
+
+export type SubmitSalePayload = PriceCartPayload & {
+  client_request_id: string;
+  payment_method: string;
+  expected_total: number;
+};
+
+export type SubmittedSale = {
+  schema_version: number;
+  invoice: string;
+  docstatus: number;
+  posting_date: string;
+  customer: string;
+  pos_profile: string;
+  currency: string;
+  grand_total: number;
+  payment_method: string;
+  items: Array<{
+    item_code: string;
+    name: string;
+    quantity: number;
+    rate: number;
+    amount: number;
+  }>;
+  replayed: boolean;
 };
 
 type FrappeResponse<T> = {
@@ -66,6 +119,42 @@ export async function login(username: string, password: string): Promise<void> {
     body,
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
   });
+}
+
+export async function priceCart(
+  payload: PriceCartPayload,
+  csrfToken: string,
+): Promise<PricedCart> {
+  const response = await request<FrappeResponse<PricedCart>>(
+    "/api/method/atlas_pos.api.v1.checkout.price_cart",
+    {
+      method: "POST",
+      body: JSON.stringify({ payload }),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Frappe-CSRF-Token": csrfToken,
+      },
+    },
+  );
+  return response.message;
+}
+
+export async function submitCheckout(
+  payload: SubmitSalePayload,
+  csrfToken: string,
+): Promise<SubmittedSale> {
+  const response = await request<FrappeResponse<SubmittedSale>>(
+    "/api/method/atlas_pos.api.v1.checkout.submit_checkout",
+    {
+      method: "POST",
+      body: JSON.stringify({ payload }),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Frappe-CSRF-Token": csrfToken,
+      },
+    },
+  );
+  return response.message;
 }
 
 export function isAuthenticationError(error: unknown): boolean {
@@ -124,10 +213,23 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 
   const body = await response.json().catch(() => ({})) as T & FrappeErrorBody;
   if (!response.ok) {
-    const message = body.exception ?? body.message ?? `ERPNext request failed (${response.status})`;
+    const message = extractServerMessage(body) ?? `ERPNext request failed (${response.status})`;
     throw new ErpnextApiError(message, response.status, body);
   }
   return body;
+}
+
+function extractServerMessage(body: FrappeErrorBody): string | undefined {
+  if (body._server_messages) {
+    try {
+      const messages = JSON.parse(body._server_messages) as string[];
+      const first = messages[0] ? JSON.parse(messages[0]) as { message?: string } : null;
+      if (first?.message) return first.message;
+    } catch {
+      // Fall through to the standard Frappe error fields.
+    }
+  }
+  return body.message ?? body.exception;
 }
 
 function normalizeImage(image: string | null | undefined, itemGroup: string): string {

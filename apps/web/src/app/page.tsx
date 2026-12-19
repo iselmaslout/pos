@@ -8,11 +8,14 @@ import {
   isAuthenticationError,
   login,
   mapBootstrapToCatalog,
+  priceCart,
+  submitCheckout,
   type PosBootstrap,
+  type PricedCart,
 } from "@/lib/erpnext";
 
 type Cart = Record<string, number>;
-type PaymentMethod = "cash" | "card" | "mixed";
+type PaymentMethod = string;
 type AppView = "sell" | "reports" | "catalog" | "customers";
 type BrowseMode = "categories" | "products";
 type LayoutDirection = "ltr" | "rtl";
@@ -25,18 +28,28 @@ type CompletedSale = {
   total: number;
 };
 
-const paymentLabels: Record<PaymentMethod, string> = {
-  cash: "Espèces",
-  card: "Carte",
-  mixed: "Mixte",
-};
-
 const viewTitles: Record<AppView, string> = {
   sell: "Nouvelle vente",
   reports: "Tableau de bord",
   catalog: "Catalogue produits",
   customers: "Clients",
 };
+
+function paymentLabel(method: string) {
+  const labels: Record<string, string> = { Cash: "Espèces", Card: "Carte", Mixed: "Mixte" };
+  return labels[method] ?? method;
+}
+
+function paymentIcon(method: string) {
+  if (method === "Cash") return "💵";
+  if (method === "Card") return "▣";
+  return "⌁";
+}
+
+function createClientReference() {
+  const suffix = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `atlas-${suffix}`;
+}
 
 const customers = [
   { name: "Client de passage", orders: 0, total: 0, tag: "Standard" },
@@ -74,7 +87,7 @@ export default function PosPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [orderLocked, setOrderLocked] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
   const [completedSale, setCompletedSale] = useState<CompletedSale | null>(null);
   const [receiptSequence, setReceiptSequence] = useState(1);
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
@@ -85,22 +98,37 @@ export default function PosPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [posProfile, setPosProfile] = useState<PosBootstrap["profile"] | null>(null);
+  const [csrfToken, setCsrfToken] = useState("");
   const [connectionState, setConnectionState] = useState<ConnectionState>("loading");
   const [connectionError, setConnectionError] = useState("");
   const [username, setUsername] = useState("Administrator");
   const [password, setPassword] = useState("");
   const [loginPending, setLoginPending] = useState(false);
+  const [checkoutPending, setCheckoutPending] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
+  const [checkoutReference, setCheckoutReference] = useState<string | null>(null);
+  const [pricedCart, setPricedCart] = useState<PricedCart | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  const applyBootstrap = useCallback((bootstrap: PosBootstrap) => {
+    const catalog = mapBootstrapToCatalog(bootstrap);
+    setCategories(catalog.categories);
+    setProducts(catalog.products);
+    setPosProfile(bootstrap.profile);
+    setCsrfToken(bootstrap.csrf_token);
+    setPaymentMethod((current) => (
+      bootstrap.profile.payment_methods.includes(current)
+        ? current
+        : bootstrap.profile.payment_methods[0] ?? "Cash"
+    ));
+    if (bootstrap.profile.customer) setSelectedCustomer(bootstrap.profile.customer);
+    setConnectionState("ready");
+  }, []);
 
   const loadCatalog = useCallback(async (signal?: AbortSignal) => {
     try {
       const bootstrap = await getPosBootstrap(signal);
-      const catalog = mapBootstrapToCatalog(bootstrap);
-      setCategories(catalog.categories);
-      setProducts(catalog.products);
-      setPosProfile(bootstrap.profile);
-      if (bootstrap.profile.customer) setSelectedCustomer(bootstrap.profile.customer);
-      setConnectionState("ready");
+      applyBootstrap(bootstrap);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       if (isAuthenticationError(error)) {
@@ -110,18 +138,13 @@ export default function PosPage() {
       setConnectionError(error instanceof Error ? error.message : "Impossible de charger ERPNext.");
       setConnectionState("error");
     }
-  }, []);
+  }, [applyBootstrap]);
 
   useEffect(() => {
     const controller = new AbortController();
     void getPosBootstrap(controller.signal)
       .then((bootstrap) => {
-        const catalog = mapBootstrapToCatalog(bootstrap);
-        setCategories(catalog.categories);
-        setProducts(catalog.products);
-        setPosProfile(bootstrap.profile);
-        if (bootstrap.profile.customer) setSelectedCustomer(bootstrap.profile.customer);
-        setConnectionState("ready");
+        applyBootstrap(bootstrap);
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
@@ -133,16 +156,19 @@ export default function PosPage() {
         setConnectionState("error");
       });
     return () => controller.abort();
-  }, []);
+  }, [applyBootstrap]);
 
   const saleCategories = categories.filter((category) => category.id !== "all");
   const visibleProducts = useMemo(
     () => filterProductList(products, activeCategory, query),
     [activeCategory, products, query],
   );
-  const cartItems = products
-    .filter((product) => cart[product.id])
-    .map((product) => ({ ...product, quantity: cart[product.id] }));
+  const cartItems = useMemo(
+    () => products
+      .filter((product) => cart[product.id])
+      .map((product) => ({ ...product, quantity: cart[product.id] })),
+    [cart, products],
+  );
   const totalItems = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const lastAddedProduct = products.find((product) => product.id === lastAddedId);
@@ -173,16 +199,47 @@ export default function PosPage() {
     }
   }, []);
 
+  const openPayment = useCallback(async (method?: PaymentMethod) => {
+    if (!totalItems || orderLocked || !posProfile || !csrfToken) return;
+    const clientReference = checkoutReference ?? createClientReference();
+    setCheckoutReference(clientReference);
+    setCheckoutError("");
+    setPricedCart(null);
+    setCheckoutOpen(true);
+    setCheckoutPending(true);
+    try {
+      const quote = await priceCart({
+        pos_profile: posProfile.name,
+        customer: selectedCustomer,
+        items: cartItems.map((item) => ({ item_code: item.sku, quantity: item.quantity })),
+      }, csrfToken);
+      setPricedCart(quote);
+      setPaymentMethod((current) => {
+        if (method && quote.payment_methods.includes(method)) return method;
+        if (quote.payment_methods.includes(current)) return current;
+        return quote.payment_methods[0] ?? "Cash";
+      });
+    } catch (error) {
+      if (isAuthenticationError(error)) {
+        setCheckoutOpen(false);
+        setConnectionState("authentication");
+      } else {
+        setCheckoutError(error instanceof Error ? error.message : "Le panier n’a pas pu être calculé.");
+      }
+    } finally {
+      setCheckoutPending(false);
+    }
+  }, [cartItems, checkoutReference, csrfToken, orderLocked, posProfile, selectedCustomer, totalItems]);
+
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
       if (event.key === "F10" && totalItems && !orderLocked) {
         event.preventDefault();
-        setCheckoutOpen(true);
+        void openPayment();
       }
       if (event.key === "F12" && totalItems && !orderLocked) {
         event.preventDefault();
-        setPaymentMethod("cash");
-        setCheckoutOpen(true);
+        void openPayment("Cash");
       }
       if (event.key === "Escape") {
         setMenuOpen(false);
@@ -192,7 +249,7 @@ export default function PosPage() {
     }
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
-  }, [orderLocked, totalItems]);
+  }, [openPayment, orderLocked, totalItems]);
 
   function addToCart(productId: string) {
     if (orderLocked) return;
@@ -230,6 +287,9 @@ export default function PosPage() {
     setQuery("");
     setOrderLocked(false);
     setCompletedSale(null);
+    setCheckoutError("");
+    setCheckoutReference(null);
+    setPricedCart(null);
     openView("sell");
   }
 
@@ -255,25 +315,49 @@ export default function PosPage() {
     showNotice(direction === "rtl" ? "Affichage droite à gauche activé" : "Affichage gauche à droite activé");
   }
 
-  function openPayment(method?: PaymentMethod) {
-    if (!totalItems || orderLocked) return;
-    if (method) setPaymentMethod(method);
-    setCheckoutOpen(true);
-  }
-
-  function completeSale() {
-    if (!totalItems) return;
-    setCompletedSale({
-      receipt: `T-${String(receiptSequence).padStart(6, "0")}`,
-      items: cartItems.map(({ id, name, price, quantity }) => ({ id, name, price, quantity })),
-      paymentMethod,
-      total: subtotal,
-    });
-    setCart({});
-    setSelectedCartItemId(null);
-    setReceiptSequence((current) => current + 1);
-    setCheckoutOpen(false);
-    setMobileCartOpen(false);
+  async function completeSale() {
+    if (!totalItems || !posProfile || !csrfToken || !pricedCart || checkoutPending) return;
+    const clientReference = checkoutReference ?? createClientReference();
+    setCheckoutReference(clientReference);
+    setCheckoutPending(true);
+    setCheckoutError("");
+    try {
+      const sale = await submitCheckout({
+        client_request_id: clientReference,
+        pos_profile: posProfile.name,
+        customer: selectedCustomer,
+        payment_method: paymentMethod,
+        expected_total: pricedCart.grand_total,
+        items: cartItems.map((item) => ({ item_code: item.sku, quantity: item.quantity })),
+      }, csrfToken);
+      setCompletedSale({
+        receipt: sale.invoice,
+        items: sale.items.map((item) => ({
+          id: item.item_code,
+          name: item.name,
+          price: item.rate,
+          quantity: item.quantity,
+        })),
+        paymentMethod: sale.payment_method,
+        total: sale.grand_total,
+      });
+      setCart({});
+      setSelectedCartItemId(null);
+      setReceiptSequence((current) => current + 1);
+      setCheckoutOpen(false);
+      setMobileCartOpen(false);
+      setPricedCart(null);
+      void loadCatalog();
+    } catch (error) {
+      if (isAuthenticationError(error)) {
+        setCheckoutOpen(false);
+        setConnectionState("authentication");
+      } else {
+        setCheckoutError(error instanceof Error ? error.message : "La vente n’a pas pu être enregistrée.");
+      }
+    } finally {
+      setCheckoutPending(false);
+    }
   }
 
   async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
@@ -342,8 +426,8 @@ export default function PosPage() {
           <button className="tool-button secondary-tool" onClick={() => showNotice("Sélectionnez une vente finalisée à rembourser")}><span>↶</span><small>Rembourser</small></button>
           <button className="tool-button secondary-tool" onClick={() => showNotice("Tiroir-caisse ouvert en mode démonstration")}><span>▤</span><small>Tiroir</small></button>
           <button className="tool-button save-tool" disabled={!totalItems} onClick={() => { setOrderLocked(true); showNotice("Vente enregistrée et mise en attente"); }}><kbd>F9</kbd><small>Enregistrer</small></button>
-          <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
-          <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => openPayment("cash")}><kbd>F12</kbd><small>Espèces</small></button>
+          <button className="tool-button primary" disabled={!totalItems || orderLocked} onClick={() => void openPayment()}><kbd>F10</kbd><small>Paiement</small></button>
+          <button className="tool-button" disabled={!totalItems || orderLocked} onClick={() => void openPayment("Cash")}><kbd>F12</kbd><small>Espèces</small></button>
         </nav>
         <div className="register-info"><span className="live-dot" /><strong>{posProfile?.company}</strong><i>/</i><span>{posProfile?.name}</span><button onClick={() => setProfileOpen(true)} aria-label="Profil Ismail">IM</button></div>
         <button className="mobile-cart-trigger" onClick={() => setMobileCartOpen(true)} aria-label={`Panier ${totalItems} articles`}>🛒<b>{totalItems}</b></button>
@@ -431,7 +515,7 @@ export default function PosPage() {
               ))}
             </div>
             <div className="order-summary"><div><span>Sous-total</span><strong>{formatMoney(subtotal)}</strong></div><div><span>Taxe (0%)</span><strong>{formatMoney(0)}</strong></div><div className="order-total"><span>Total</span><strong>{formatMoney(subtotal)}</strong></div></div>
-            <div className="order-actions"><button className="void-order" disabled={!totalItems || orderLocked} onClick={() => { setCart({}); setSelectedCartItemId(null); }}>⌫<span>Annuler</span></button><button onClick={() => setOrderLocked((current) => !current)}>⌑<span>{orderLocked ? "Déverrouiller" : "Verrouiller"}</span></button><button className="pay-order" disabled={!totalItems || orderLocked} onClick={() => openPayment()}>F10<span>Paiement</span></button></div>
+            <div className="order-actions"><button className="void-order" disabled={!totalItems || orderLocked} onClick={() => { setCart({}); setSelectedCartItemId(null); }}>⌫<span>Annuler</span></button><button onClick={() => setOrderLocked((current) => !current)}>⌑<span>{orderLocked ? "Déverrouiller" : "Verrouiller"}</span></button><button className="pay-order" disabled={!totalItems || orderLocked} onClick={() => void openPayment()}>F10<span>Paiement</span></button></div>
           </aside>
         </div>
       ) : (
@@ -453,9 +537,9 @@ export default function PosPage() {
 
       {profileOpen && <div className="modal-backdrop" role="presentation"><section className="profile-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-title"><button className="dialog-close" onClick={() => setProfileOpen(false)} aria-label="Fermer le profil">×</button><span className="profile-avatar">IM</span><p>CAISSIER CONNECTÉ</p><h2 id="profile-title">Ismail M3alam</h2><small>Session ouverte depuis 08:42 · Caisse 01</small><div className="profile-details"><span><small>RÔLE</small><strong>Administrateur</strong></span><span><small>MAGASIN</small><strong>M3alam Store</strong></span></div><button className="confirm-payment" onClick={() => setProfileOpen(false)}>Continuer la session</button></section></div>}
 
-      {checkoutOpen && <div className="modal-backdrop" role="presentation"><section className="checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><div className="dialog-heading"><div><p>PAIEMENT · F10</p><h2 id="checkout-title">Encaisser la commande</h2></div><button onClick={() => setCheckoutOpen(false)} aria-label="Fermer le paiement">×</button></div><div className="amount-due"><span>Montant à payer</span><strong>{formatMoney(subtotal)}</strong></div><fieldset className="payment-methods"><legend>Mode de paiement</legend>{(Object.keys(paymentLabels) as PaymentMethod[]).map((method) => <button type="button" key={method} className={paymentMethod === method ? "active" : ""} onClick={() => setPaymentMethod(method)} aria-pressed={paymentMethod === method}><span>{method === "cash" ? "💵" : method === "card" ? "▣" : "⌁"}</span>{paymentLabels[method]}</button>)}</fieldset><div className="dialog-actions"><button className="secondary-action" onClick={() => setCheckoutOpen(false)}>Annuler</button><button className="confirm-payment" onClick={completeSale}>Confirmer {formatMoney(subtotal)}</button></div></section></div>}
+      {checkoutOpen && <div className="modal-backdrop" role="presentation"><section className="checkout-dialog" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><div className="dialog-heading"><div><p>PAIEMENT · F10</p><h2 id="checkout-title">Encaisser la commande</h2></div><button disabled={checkoutPending} onClick={() => setCheckoutOpen(false)} aria-label="Fermer le paiement">×</button></div><div className="amount-due"><span>Montant à payer</span><strong>{formatMoney(pricedCart?.grand_total ?? subtotal)}</strong></div><fieldset className="payment-methods" disabled={checkoutPending || !pricedCart}><legend>Mode de paiement</legend>{(pricedCart?.payment_methods ?? []).map((method) => <button type="button" key={method} className={paymentMethod === method ? "active" : ""} onClick={() => { setPaymentMethod(method); setCheckoutError(""); }} aria-pressed={paymentMethod === method}><span>{paymentIcon(method)}</span>{paymentLabel(method)}</button>)}</fieldset>{checkoutError && <p className="checkout-error" role="alert">{checkoutError}</p>}<div className="dialog-actions"><button className="secondary-action" disabled={checkoutPending} onClick={() => setCheckoutOpen(false)}>Annuler</button><button className="confirm-payment" disabled={checkoutPending || !pricedCart} onClick={() => void completeSale()}>{checkoutPending ? (pricedCart ? "Enregistrement ERPNext…" : "Calcul ERPNext…") : `Confirmer ${formatMoney(pricedCart?.grand_total ?? subtotal)}`}</button></div></section></div>}
 
-      {completedSale && <div className="modal-backdrop" role="presentation"><section className="receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="receipt-title"><div className="success-mark">✓</div><p>PAIEMENT ACCEPTÉ</p><h2 id="receipt-title">Vente encaissée</h2><small>Ticket {completedSale.receipt}</small><div className="receipt-lines">{completedSale.items.map((item) => <div key={item.id}><span>{item.quantity} × {item.name}</span><strong>{formatMoney(item.price * item.quantity)}</strong></div>)}</div><div className="receipt-total"><span>Total · {paymentLabels[completedSale.paymentMethod]}</span><strong>{formatMoney(completedSale.total)}</strong></div><div className="dialog-actions"><button className="secondary-action" onClick={() => window.print()}>Imprimer le ticket</button><button className="confirm-payment" onClick={startNewSale}>Nouvelle vente</button></div></section></div>}
+      {completedSale && <div className="modal-backdrop" role="presentation"><section className="receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="receipt-title"><div className="success-mark">✓</div><p>PAIEMENT ACCEPTÉ</p><h2 id="receipt-title">Vente encaissée</h2><small>Facture ERPNext {completedSale.receipt}</small><div className="receipt-lines">{completedSale.items.map((item) => <div key={item.id}><span>{item.quantity} × {item.name}</span><strong>{formatMoney(item.price * item.quantity)}</strong></div>)}</div><div className="receipt-total"><span>Total · {paymentLabel(completedSale.paymentMethod)}</span><strong>{formatMoney(completedSale.total)}</strong></div><div className="dialog-actions"><button className="secondary-action" onClick={() => window.print()}>Imprimer le ticket</button><button className="confirm-payment" onClick={startNewSale}>Nouvelle vente</button></div></section></div>}
     </main>
   );
 }

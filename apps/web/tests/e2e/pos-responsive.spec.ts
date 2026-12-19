@@ -8,6 +8,7 @@ async function mockErpnextCatalogue(page: Page) {
       body: JSON.stringify({
         message: {
           schema_version: 1,
+          csrf_token: "csrf-e2e",
           profile: {
             name: "Main POS",
             company: "M3alam Store",
@@ -15,6 +16,7 @@ async function mockErpnextCatalogue(page: Page) {
             selling_price_list: "Standard Selling",
             currency: "MAD",
             customer: "Client de passage",
+            payment_methods: ["Cash", "Card"],
           },
           categories: categories.filter((category) => category.id !== "all").map((category) => ({
             id: category.id,
@@ -31,6 +33,80 @@ async function mockErpnextCatalogue(page: Page) {
             actual_qty: product.stock,
             available_for_sale: true,
           })),
+        },
+      }),
+    });
+  });
+
+  await page.route("**/erpnext/api/method/atlas_pos.api.v1.checkout.price_cart", async (route) => {
+    const request = route.request().postDataJSON() as {
+      payload: {
+        customer: string;
+        items: Array<{ item_code: string; quantity: number }>;
+      };
+    };
+    const soldItems = request.payload.items.map((line) => {
+      const product = products.find((candidate) => candidate.sku === line.item_code)!;
+      return {
+        item_code: product.sku,
+        name: product.name,
+        quantity: line.quantity,
+        rate: product.price,
+        amount: product.price * line.quantity,
+      };
+    });
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: {
+          schema_version: 1,
+          company: "M3alam Store",
+          customer: request.payload.customer,
+          pos_profile: "Main POS",
+          currency: "MAD",
+          net_total: soldItems.reduce((total, item) => total + item.amount, 0),
+          tax_total: 0,
+          grand_total: soldItems.reduce((total, item) => total + item.amount, 0),
+          payment_methods: ["Cash", "Card"],
+          items: soldItems,
+        },
+      }),
+    });
+  });
+
+  await page.route("**/erpnext/api/method/atlas_pos.api.v1.checkout.submit_checkout", async (route) => {
+    const request = route.request().postDataJSON() as {
+      payload: {
+        customer: string;
+        payment_method: string;
+        items: Array<{ item_code: string; quantity: number }>;
+      };
+    };
+    const soldItems = request.payload.items.map((line) => {
+      const product = products.find((candidate) => candidate.sku === line.item_code)!;
+      return {
+        item_code: product.sku,
+        name: product.name,
+        quantity: line.quantity,
+        rate: product.price,
+        amount: product.price * line.quantity,
+      };
+    });
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        message: {
+          schema_version: 1,
+          invoice: "ACC-PINV-E2E-00001",
+          docstatus: 1,
+          posting_date: "2026-12-18",
+          customer: request.payload.customer,
+          pos_profile: "Main POS",
+          currency: "MAD",
+          grand_total: soldItems.reduce((total, item) => total + item.amount, 0),
+          payment_method: request.payload.payment_method,
+          items: soldItems,
+          replayed: false,
         },
       }),
     });
