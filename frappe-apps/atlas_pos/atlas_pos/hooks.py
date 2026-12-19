@@ -6,3 +6,6 @@ app_email = "engineering@atlas-pos.local"
 app_license = "MIT"
 required_apps = ["erpnext"]
 
+after_install = "atlas_pos.setup.lifecycle.after_install"
+after_migrate = "atlas_pos.setup.lifecycle.after_migrate"
+

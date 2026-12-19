@@ -5,15 +5,20 @@ from datetime import date
 from typing import Any
 
 import frappe
-from frappe import _
 from frappe.utils import flt, getdate
+
+from atlas_pos.services.access import authorized_profile
 
 
 def build_pos_bootstrap(*, pos_profile: str | None, user: str) -> dict[str, Any]:
     """Assemble a tenant-scoped POS bootstrap response from ERPNext documents."""
 
-    profile = _resolve_pos_profile(pos_profile=pos_profile, user=user)
-    item_rows = _get_items()
+    profile = authorized_profile(pos_profile=pos_profile, user=user)
+    item_rows = [
+        row
+        for row in _get_items()
+        if _profile_allows_item_group(profile, row["item_group"])
+    ]
     item_codes = [row["item_code"] for row in item_rows]
     prices = _get_prices(profile.selling_price_list, item_codes)
     stock = _get_stock(profile.warehouse, item_codes)
@@ -32,7 +37,11 @@ def build_pos_bootstrap(*, pos_profile: str | None, user: str) -> dict[str, Any]
             "image": row.get("image"),
             "price": prices.get(row["item_code"]),
             "actual_qty": stock.get(row["item_code"], 0.0),
-            "available_for_sale": row["item_code"] in prices,
+            "available_for_sale": row["item_code"] in prices
+            and (
+                not getattr(profile, "hide_unavailable_items", 0)
+                or stock.get(row["item_code"], 0.0) > 0
+            ),
         }
         for row in item_rows
     ]
@@ -46,43 +55,26 @@ def build_pos_bootstrap(*, pos_profile: str | None, user: str) -> dict[str, Any]
             "selling_price_list": profile.selling_price_list,
             "currency": currency,
             "customer": getattr(profile, "customer", None),
+            "payment_methods": _profile_payment_methods(profile),
         },
         "categories": groups,
         "products": products,
     }
 
 
-def _resolve_pos_profile(*, pos_profile: str | None, user: str):
-    if pos_profile:
-        profile = frappe.get_doc("POS Profile", pos_profile)
-        profile.check_permission("read")
-        if not _profile_allows_user(profile, user):
-            frappe.throw(
-                _("You are not assigned to POS Profile {0}.").format(pos_profile),
-                frappe.PermissionError,
-            )
-        return profile
-
-    names = frappe.get_list(
-        "POS Profile",
-        filters={"disabled": 0},
-        pluck="name",
-        order_by="modified desc",
-        limit_page_length=50,
-    )
-    for name in names:
-        profile = frappe.get_doc("POS Profile", name)
-        if _profile_allows_user(profile, user):
-            return profile
-
-    frappe.throw(_("No permitted POS Profile is available for this user."), frappe.PermissionError)
-
-
-def _profile_allows_user(profile: Any, user: str) -> bool:
-    rows = getattr(profile, "applicable_for_users", None) or []
+def _profile_allows_item_group(profile: Any, item_group: str) -> bool:
+    rows = getattr(profile, "item_groups", None) or []
     if not rows:
         return True
-    return any(_row_value(row, "user") == user for row in rows)
+    return any(_row_value(row, "item_group") == item_group for row in rows)
+
+
+def _profile_payment_methods(profile: Any) -> list[str]:
+    return [
+        mode
+        for row in (getattr(profile, "payments", None) or [])
+        if (mode := _row_value(row, "mode_of_payment"))
+    ]
 
 
 def _get_items() -> list[dict[str, Any]]:
@@ -145,8 +137,12 @@ def _get_stock(warehouse: str, item_codes: list[str]) -> dict[str, float]:
         filters={"warehouse": warehouse, "item_code": ["in", item_codes]},
         fields=["item_code", "actual_qty"],
     )
+    from erpnext.accounts.doctype.pos_invoice.pos_invoice import get_pos_reserved_qty_map
+
+    reserved = get_pos_reserved_qty_map(set(item_codes), {warehouse})
     return {
         row["item_code"]: flt(row["actual_qty"])
+        - flt(reserved.get((row["item_code"], warehouse)))
         for row in rows
         if row.get("item_code")
     }

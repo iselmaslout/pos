@@ -1,4 +1,5 @@
 [pre_model_sync]
 
 [post_model_sync]
+atlas_pos.patches.v0_2.add_checkout_foundation
 

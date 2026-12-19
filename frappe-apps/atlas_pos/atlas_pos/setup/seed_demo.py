@@ -46,6 +46,7 @@ def run() -> dict[str, Any]:
     _ensure_items_and_prices()
     _ensure_opening_stock()
     _ensure_pos_profile()
+    _ensure_pos_opening_entry()
     frappe.db.commit()
 
     return {
@@ -58,30 +59,30 @@ def run() -> dict[str, Any]:
 
 
 def _complete_setup() -> None:
-    if frappe.is_setup_complete():
-        return
+    if not frappe.is_setup_complete():
+        from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
 
-    from frappe.desk.page.setup_wizard.setup_wizard import setup_complete
+        year = date.today().year
+        result = setup_complete(
+            {
+                "language": "English",
+                "country": COUNTRY,
+                "timezone": "Africa/Casablanca",
+                "currency": CURRENCY,
+                "enable_telemetry": 0,
+                "company_name": COMPANY,
+                "company_abbr": COMPANY_ABBR,
+                "fy_start_date": f"{year}-01-01",
+                "fy_end_date": f"{year}-12-31",
+                "chart_of_accounts": "Standard",
+                "domain": "Retail",
+                "bank_account": "",
+            }
+        )
+        if result and result.get("status") != "ok":
+            frappe.throw(f"ERPNext setup did not complete: {result}")
 
-    year = date.today().year
-    result = setup_complete(
-        {
-            "language": "English",
-            "country": COUNTRY,
-            "timezone": "Africa/Casablanca",
-            "currency": CURRENCY,
-            "enable_telemetry": 0,
-            "company_name": COMPANY,
-            "company_abbr": COMPANY_ABBR,
-            "fy_start_date": f"{year}-01-01",
-            "fy_end_date": f"{year}-12-31",
-            "chart_of_accounts": "Standard",
-            "domain": "Retail",
-            "bank_account": "",
-        }
-    )
-    if result and result.get("status") != "ok":
-        frappe.throw(f"ERPNext setup did not complete: {result}")
+    frappe.db.set_single_value("Global Defaults", "disable_rounded_total", 1)
 
 
 def _ensure_item_groups() -> None:
@@ -210,6 +211,10 @@ def _ensure_opening_stock() -> None:
 
 def _ensure_pos_profile() -> None:
     if frappe.db.exists("POS Profile", POS_PROFILE):
+        profile = frappe.get_doc("POS Profile", POS_PROFILE)
+        if not profile.disable_rounded_total:
+            profile.disable_rounded_total = 1
+            profile.save(ignore_permissions=True)
         return
 
     company = frappe.get_doc("Company", COMPANY)
@@ -230,6 +235,7 @@ def _ensure_pos_profile() -> None:
             "cost_center": company.cost_center,
             "update_stock": 1,
             "validate_stock_on_save": 1,
+            "disable_rounded_total": 1,
             "hide_unavailable_items": 1,
             "payments": [{"mode_of_payment": "Cash", "default": 1}],
             "applicable_for_users": [{"user": "Administrator", "default": 1}],
@@ -237,6 +243,54 @@ def _ensure_pos_profile() -> None:
         }
     )
     profile.insert(ignore_permissions=True)
+
+
+def _ensure_pos_opening_entry() -> None:
+    frappe.db.set_single_value("POS Settings", "invoice_type", "POS Invoice")
+    today = frappe.utils.getdate()
+    open_entries = frappe.get_all(
+        "POS Opening Entry",
+        filters={
+            "pos_profile": POS_PROFILE,
+            "user": "Administrator",
+            "status": "Open",
+            "docstatus": 1,
+        },
+        fields=["name", "period_start_date"],
+    )
+    current_entry = None
+    for opening in open_entries:
+        if frappe.utils.getdate(opening.period_start_date) == today:
+            current_entry = opening.name
+            continue
+        frappe.db.set_value(
+            "POS Opening Entry",
+            opening.name,
+            "status",
+            "Closed",
+            update_modified=True,
+        )
+
+    if current_entry:
+        return
+
+    profile = frappe.get_doc("POS Profile", POS_PROFILE)
+    entry = frappe.new_doc("POS Opening Entry")
+    entry.pos_profile = profile.name
+    entry.user = "Administrator"
+    entry.company = profile.company
+    entry.period_start_date = frappe.utils.get_datetime()
+    entry.set(
+        "balance_details",
+        [
+            {
+                "mode_of_payment": row.mode_of_payment,
+                "opening_amount": 0,
+            }
+            for row in profile.payments
+        ],
+    )
+    entry.submit()
 
 
 def _get_cash_account() -> str:

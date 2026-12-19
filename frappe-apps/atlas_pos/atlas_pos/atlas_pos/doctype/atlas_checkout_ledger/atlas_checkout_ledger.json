@@ -1,0 +1,131 @@
+{
+  "actions": [],
+  "allow_rename": 0,
+  "autoname": "field:ledger_key",
+  "creation": "2026-12-18 00:00:00.000000",
+  "doctype": "DocType",
+  "engine": "InnoDB",
+  "field_order": [
+    "ledger_key",
+    "request_id",
+    "state",
+    "section_scope",
+    "company",
+    "pos_profile",
+    "user",
+    "section_result",
+    "invoice_doctype",
+    "invoice_name",
+    "error_code",
+    "error_message"
+  ],
+  "fields": [
+    {
+      "fieldname": "ledger_key",
+      "fieldtype": "Data",
+      "label": "Ledger Key",
+      "read_only": 1,
+      "reqd": 1,
+      "unique": 1
+    },
+    {
+      "fieldname": "request_id",
+      "fieldtype": "Data",
+      "in_list_view": 1,
+      "label": "Request ID",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "default": "RECEIVED",
+      "fieldname": "state",
+      "fieldtype": "Select",
+      "in_list_view": 1,
+      "label": "State",
+      "options": "RECEIVED\nSUBMITTED\nFAILED",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "section_scope",
+      "fieldtype": "Section Break",
+      "label": "Scope"
+    },
+    {
+      "fieldname": "company",
+      "fieldtype": "Link",
+      "label": "Company",
+      "options": "Company",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "pos_profile",
+      "fieldtype": "Link",
+      "label": "POS Profile",
+      "options": "POS Profile",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "user",
+      "fieldtype": "Link",
+      "label": "User",
+      "options": "User",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "section_result",
+      "fieldtype": "Section Break",
+      "label": "Result"
+    },
+    {
+      "default": "POS Invoice",
+      "fieldname": "invoice_doctype",
+      "fieldtype": "Data",
+      "label": "Invoice DocType",
+      "read_only": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "invoice_name",
+      "fieldtype": "Dynamic Link",
+      "label": "Invoice",
+      "options": "invoice_doctype",
+      "read_only": 1
+    },
+    {
+      "fieldname": "error_code",
+      "fieldtype": "Data",
+      "label": "Error Code",
+      "read_only": 1
+    },
+    {
+      "fieldname": "error_message",
+      "fieldtype": "Small Text",
+      "label": "Error Message",
+      "read_only": 1
+    }
+  ],
+  "index_web_pages_for_search": 0,
+  "is_submittable": 0,
+  "links": [],
+  "modified": "2026-12-18 00:00:00.000000",
+  "modified_by": "Administrator",
+  "module": "Atlas POS",
+  "name": "Atlas Checkout Ledger",
+  "owner": "Administrator",
+  "permissions": [
+    {
+      "export": 1,
+      "read": 1,
+      "report": 1,
+      "role": "System Manager"
+    }
+  ],
+  "sort_field": "creation",
+  "sort_order": "DESC",
+  "states": [],
+  "track_changes": 1
+}
