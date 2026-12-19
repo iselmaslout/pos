@@ -176,7 +176,8 @@ button:disabled { cursor: not-allowed !important; opacity: .42; }
 .app-shell[dir="rtl"] .order-line-main,
 .app-shell[dir="rtl"] .picker-list > button,
 .app-shell[dir="rtl"] .profile-details,
-.app-shell[dir="rtl"] .receipt-lines { text-align: right; }
+.app-shell[dir="rtl"] .receipt-lines { text-align: left; }
+.app-shell[dir="rtl"] * { unicode-bidi: plaintext; }
 .app-shell[dir="rtl"] .order-line.selected { box-shadow: inset -4px 0 var(--blue); }
 .app-shell[dir="rtl"] .dialog-close { right: auto; left: 14px; }
 .app-shell[dir="rtl"] .profile-details span + span { padding-right: 14px; padding-left: 0; border-right: 1px solid var(--line); border-left: 0; }
@@ -185,7 +186,7 @@ button:disabled { cursor: not-allowed !important; opacity: .42; }
 .app-shell[dir="ltr"] .management-shell { text-align: left; }
 .app-shell[dir="rtl"] .browse-panel,
 .app-shell[dir="rtl"] .order-panel,
-.app-shell[dir="rtl"] .management-shell { text-align: right; }
+.app-shell[dir="rtl"] .management-shell { text-align: left; }
 
 .action-toast { position: fixed; z-index: 90; left: 50%; bottom: 24px; min-width: 280px; min-height: 64px; padding: 9px 15px 9px 9px; border-radius: 14px; transform: translateX(-50%); background: var(--ink); color: white; box-shadow: 0 18px 45px rgba(10,35,30,.28); display: flex; align-items: center; gap: 10px; animation: toast-in .2s ease-out; }
 .action-toast > span { width: 42px; height: 42px; border-radius: 11px; background: var(--green); display: grid; place-items: center; font-size: 18px; font-weight: 900; }

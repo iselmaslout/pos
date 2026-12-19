@@ -145,7 +145,10 @@ test("desktop POS follows category, order and payment workflow", async ({ browse
   await sidebar.getByRole("button", { name: /^RTL/ }).click();
   await expect(page.locator("main")).toHaveAttribute("dir", "rtl");
   await expect(sidebar.getByRole("button", { name: /^RTL/ })).toHaveAttribute("aria-pressed", "true");
-  expect(await browse.evaluate((element) => window.getComputedStyle(element).textAlign)).toBe("right");
+  expect(await browse.evaluate((element) => window.getComputedStyle(element).textAlign)).toBe("left");
+  expect(await page.getByRole("heading", { name: "Boissons" }).evaluate(
+    (element) => window.getComputedStyle(element).unicodeBidi,
+  )).toBe("plaintext");
   const rtlOrderBox = await order.boundingBox();
   const rtlBrowseBox = await browse.boundingBox();
   expect(rtlOrderBox?.x).toBeGreaterThan(rtlBrowseBox?.x ?? 0);
